@@ -1,0 +1,1576 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f0e6">
+<title>力与运动可视化实验室</title>
+<style>
+:root{
+  --paper:#f5f0e6;--card:#fffdf8;--ink:#221f1b;--ink-2:#5b5246;--muted:#8c8275;--faint:#a89a84;
+  --line:#ded5c6;--line-2:#eae2d4;--accent:#b65a30;--accent-soft:#f7e7db;--olive:#7c8a53;
+  --ease:cubic-bezier(.22,.72,.24,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;color:var(--ink);
+  background:radial-gradient(120% 90% at 50% -14%, #fdfaf4 0%, #f5f0e6 52%, #eee6d6 100%);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;font-size:15px;line-height:1.55;overflow-x:hidden;
+}
+::selection{background:var(--accent-soft);color:var(--ink)}
+.blob,.grain{position:fixed;pointer-events:none;z-index:0}
+.blob{border-radius:50%;filter:blur(74px);opacity:.5}
+.b1{width:560px;height:560px;top:-200px;left:-170px;background:#f0dfc9}
+.b2{width:500px;height:500px;bottom:-220px;right:-160px;background:#e6e4ca}
+.grain{inset:0;background-image:radial-gradient(circle at 1px 1px, rgba(120,100,70,.05) 1px, transparent 0);background-size:20px 20px}
+.page{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:42px 30px 60px}
+h1{margin:0;font-size:26px;font-weight:600;letter-spacing:.13em;animation:up .7s var(--ease) both}
+.sub{margin:9px 0 0;font-size:13px;color:var(--muted);letter-spacing:.08em;animation:up .7s .06s var(--ease) both}
+.rule{height:1px;margin-top:18px;background:linear-gradient(to right,var(--accent),var(--line-2) 42%,rgba(234,226,212,0) 94%);transform-origin:left;animation:draw 1.1s .15s var(--ease) both}
+@keyframes draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes up{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.layout{display:grid;grid-template-columns:186px minmax(0,1fr);gap:30px;margin-top:24px}
+.side{position:sticky;top:20px;align-self:start;max-height:calc(100vh - 40px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d8cdb9 transparent;padding-right:2px}
+.side::-webkit-scrollbar{width:4px}
+.side::-webkit-scrollbar-thumb{background:#d8cdb9;border-radius:4px}
+.grp{font-size:10.5px;letter-spacing:.16em;color:var(--faint);padding:14px 10px 6px;white-space:nowrap}
+.grp:first-child{padding-top:0}
+.tabs{position:relative;display:flex;flex-direction:column;gap:2px}
+.tab{display:flex;align-items:baseline;gap:8px;padding:8px 10px;border:0;border-radius:9px;background:transparent;
+  font:inherit;font-size:12.8px;letter-spacing:.02em;color:var(--muted);text-align:left;cursor:pointer;
+  transition:color .2s,background .2s,box-shadow .2s}
+.tab .idx{font-size:10px;font-variant-numeric:tabular-nums;opacity:.55}
+.tab:hover{color:var(--ink);background:#efe8da}
+.tab.on{color:var(--ink);background:var(--card);box-shadow:0 1px 2px rgba(70,52,32,.06),inset 2px 0 0 var(--accent)}
+.tab.on .idx{opacity:1;color:var(--accent)}
+.main{min-width:0}
+.stage{position:relative;border-radius:16px;overflow:hidden;
+  background-image:radial-gradient(circle at 1px 1px, rgba(120,100,70,.055) 1px, transparent 0),
+    radial-gradient(120% 120% at 32% 0%, #fffdf7 0%, #f8f2e7 46%, #efe6d6 100%);
+  background-size:22px 22px, 100% 100%;
+  border:1px solid var(--line);box-shadow:0 18px 44px -30px rgba(90,66,40,.5),inset 0 1px 0 #fff}
+canvas{display:block;width:100%}
+.ctrls{position:absolute;top:12px;right:12px;display:flex;gap:7px;z-index:3}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid rgba(222,213,198,.9);
+  background:rgba(255,253,248,.88);backdrop-filter:blur(8px);color:var(--muted);font:inherit;font-size:12px;
+  letter-spacing:.04em;cursor:pointer;transition:.2s;white-space:nowrap}
+.pill:hover{color:var(--ink);border-color:var(--faint)}
+.pill .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pl 1.9s ease-in-out infinite}
+.pill.off .dot{background:var(--muted);animation:none}
+@keyframes pl{0%,100%{opacity:.3;transform:scale(.75)}50%{opacity:1;transform:scale(1.15)}}
+.head{position:absolute;left:16px;top:13px;z-index:3;pointer-events:none;max-width:62%}
+.head b{display:block;font-size:15.5px;font-weight:600;letter-spacing:.05em}
+.head span{font-size:11.5px;letter-spacing:.04em;color:var(--faint);font-family:ui-monospace,Consolas,monospace}
+.panel{display:grid;grid-template-columns:1fr 274px;gap:16px;margin-top:14px}
+.params{display:flex;flex-direction:column;gap:9px}
+.prow{display:grid;grid-template-columns:118px 1fr 88px;align-items:center;gap:10px}
+.prow .lb{font-size:12.5px;color:var(--muted);letter-spacing:.02em}
+.prow output{font-size:12.5px;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;
+  background:linear-gradient(to right,var(--accent) var(--p,50%), #e2d8c6 var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5.5px;border-radius:50%;
+  background:var(--card);border:1.5px solid var(--accent);box-shadow:0 1px 3px rgba(90,66,40,.25)}
+.tg{width:100%;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);
+  font:inherit;font-size:12.5px;color:var(--muted);cursor:pointer;transition:.2s}
+.tg.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.reads{display:flex;flex-direction:column;gap:6px;border-left:1px solid var(--line-2);padding-left:16px}
+.rd{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;color:var(--muted)}
+.rd b{font-size:14px;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.note{margin-top:14px;padding:11px 14px;border:1px solid var(--line-2);border-radius:10px;background:rgba(255,253,248,.6);
+  font-size:12.8px;color:var(--ink-2);line-height:1.7}
+.note em{font-style:normal;color:var(--accent);letter-spacing:.1em;font-size:11.5px;margin-right:8px}
+@media (max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:0}
+  .side{position:sticky;top:0;z-index:30;margin:0 -18px 12px;padding:9px 18px;max-height:none;overflow:visible;
+    background:rgba(246,241,232,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(222,213,198,.75)}
+  .tabs{flex-direction:row;overflow-x:auto;gap:6px;scrollbar-width:none;padding-bottom:2px}
+  .tabs::-webkit-scrollbar{display:none}
+  .grp{padding:2px 8px 2px 2px;display:flex;align-items:center;letter-spacing:.12em;font-size:9.5px}
+  .grp::after{content:"";width:1px;height:12px;margin-left:8px;background:var(--line)}
+  .tab{white-space:nowrap;padding:7px 11px;border-radius:999px;border:1px solid transparent;font-size:12px}
+  .tab.on{background:var(--card);border-color:var(--line);box-shadow:0 1px 3px rgba(70,52,32,.06)}
+  .panel{grid-template-columns:1fr;gap:12px}
+  .reads{flex-direction:row;flex-wrap:wrap;gap:8px 16px;border-left:0;padding-left:0;border-top:1px solid var(--line-2);padding-top:10px}
+  .rd{gap:6px}
+}
+@media (max-width:620px){
+  .page{padding:26px 14px 46px}
+  h1{font-size:19px;letter-spacing:.09em}
+  .sub{font-size:11.5px}
+  .layout{margin-top:16px}
+  .side{margin:0 -14px 10px;padding:8px 14px}
+  .head{left:12px;top:10px}.head b{font-size:13.5px}.head span{font-size:10px}
+  .ctrls{top:9px;right:9px;gap:5px}
+  .pill{padding:5px 9px;font-size:10.5px;letter-spacing:0}
+  .prow{grid-template-columns:92px 1fr 74px;gap:8px}
+  .prow .lb,.prow output{font-size:11.5px}
+  .note{font-size:12px;padding:9px 11px}
+}
+@media (prefers-reduced-motion:reduce){.blob,.rule,h1,.sub{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="grain"></div>
+<div class="page">
+  <h1>力与运动可视化实验室</h1>
+  <p class="sub">必修一 · 运动的描述 · 相互作用 · 牛顿运动定律</p>
+  <div class="rule"></div>
+  <div class="layout">
+    <aside class="side"><div class="tabs" id="tabs"></div></aside>
+    <div class="main">
+      <div class="stage" id="stage">
+        <canvas id="cv"></canvas>
+        <div class="head"><b id="sName"></b><span id="sForm"></span></div>
+        <div class="ctrls">
+          <button class="pill" id="btnPlay"><span class="dot"></span>暂停</button>
+          <button class="pill" id="btnReset">重置</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="params" id="params"></div>
+        <div class="reads" id="reads"></div>
+      </div>
+      <div class="note" id="note"></div>
+    </div>
+  </div>
+</div>
+<script>
+var DATA = [
+
+/* ===== 1 加速度与速度方向 ===== */
+{
+  grp:'第1章 运动的描述', name:'加速度与速度方向', title:'加速度 a 与速度 v 的方向关系',
+  form:'a = Δv / Δt', tip:'a 与 v 同向 → 加速；a 与 v 反向 → 减速；a 的大小并不表示速度大小。',
+  params:[{k:'a',label:'加速度 a',min:-4,max:4,step:0.5,val:2,unit:'m/s²'}],
+  reset:function(S){ S.t=0; S.v=6; S.x=0; },
+  step:function(S,P,dt){
+    S.t+=dt; S.v+=P.a*dt; S.x+=S.v*dt;
+    if (S.v<=0.05 && P.a<0){ S.v=6; S.x=0; S.t=0; }
+    if (S.x>17){ S.x=0; S.v=6; S.t=0; }
+  },
+  read:function(S,P){ return [['时间 t',S.t.toFixed(1)+' s'],['速度 v',S.v.toFixed(1)+' m/s'],['加速度 a',P.a.toFixed(1)+' m/s²']]; },
+  draw:function(S,P){
+    var py=430, px=90+S.x*36;
+    grd(py,40,860);
+    for (var i=0;i<12;i++){ tx(String(i*2),60+i*66,py+26,11,'#b8ab96','center'); }
+    rr(px-58,py-52,116,44,8,'#f2e4cf','#cbae86',1.4);
+    rr(px-34,py-78,68,30,7,'#e7d4b8','#cbae86',1.4);
+    ctx.fillStyle='#cbb08c';
+    ctx.beginPath(); ctx.arc(px-32,py-8,11,0,6.28); ctx.fill();
+    ctx.beginPath(); ctx.arc(px+32,py-8,11,0,6.28); ctx.fill();
+    if (S.v>0.2) ar(px+62,py-66,px+62+Math.min(150,S.v*13),py-66,'#7c8a53',3,'v');
+    var ax=px+62, al=Math.abs(P.a)*26;
+    if (al>4) ar(ax,py+22,ax+(P.a>0?al:-al),py+22,'#b65a30',3,'a');
+    var stt = Math.abs(P.a)<0.01 ? '匀速直线运动' : (P.a*S.v>0 ? '加速运动' : '减速运动');
+    tx(stt,450,80,17,'#5b5246','center',true);
+    tx('v = '+S.v.toFixed(1)+' m/s',450,108,13,'#8c8275','center');
+    ctx.strokeStyle='#ded5c6'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(40,py); ctx.lineTo(860,py); ctx.stroke();
+  }
+},
+
+/* ===== 2 v-t 图像 ===== */
+{
+  grp:'第2章 匀变速直线运动', name:'v-t 图像', title:'匀变速直线运动与 v-t 图像',
+  form:'v = v₀ + at　　x = v₀t + ½at²', tip:'v-t 图的斜率表示加速度，图线与 t 轴围成的面积表示位移。',
+  params:[{k:'v0',label:'初速度 v₀',min:0,max:12,step:1,val:4,unit:'m/s'},
+          {k:'a',label:'加速度 a',min:-3,max:4,step:0.5,val:2,unit:'m/s²'}],
+  reset:function(S){ S.t=0; S.v=0; S.x=0; S.hist=[]; },
+  step:function(S,P,dt){
+    S.t+=dt;
+    S.v=Math.max(0,P.v0+P.a*S.t);
+    S.x=P.v0*S.t+0.5*P.a*S.t*S.t;
+    S.hist.push([S.t,S.v]);
+    if (S.t>5.9 || S.x>13){ S.t=0; S.x=0; S.hist=[]; }
+  },
+  read:function(S,P){ return [['时间 t',S.t.toFixed(1)+' s'],['速度 v',S.v.toFixed(1)+' m/s'],['位移 x',S.x.toFixed(1)+' m'],['加速度',P.a.toFixed(1)+' m/s²']]; },
+  draw:function(S,P){
+    var py=420;
+    grd(py,40,520);
+    var cxp = 70 + S.x*30;
+    rr(cxp-40,py-38,80,34,7,'#f2e4cf','#cbae86',1.3);
+    ctx.fillStyle='#cbb08c';
+    ctx.beginPath(); ctx.arc(cxp-22,py-4,8,0,6.28); ctx.fill();
+    ctx.beginPath(); ctx.arc(cxp+22,py-4,8,0,6.28); ctx.fill();
+    ar(cxp+44,py-52,cxp+44+Math.min(120,S.v*10),py-52,'#7c8a53',2.5,'v');
+    var G=plt(590,70,270,300,[0,6],[-2,20],'t / s','v / (m·s⁻¹)');
+    if (S.hist.length>1){
+      ctx.beginPath();
+      var p0=G.mk(S.hist[0][0],0);
+      ctx.moveTo(p0[0],p0[1]);
+      for (var i=0;i<S.hist.length;i++){ var p=G.mk(S.hist[i][0],S.hist[i][1]); ctx.lineTo(p[0],p[1]); }
+      var p1=G.mk(S.hist[S.hist.length-1][0],0);
+      ctx.lineTo(p1[0],p1[1]); ctx.closePath();
+      ctx.fillStyle='rgba(182,90,48,.10)'; ctx.fill();
+      ctx.beginPath();
+      for (var j=0;j<S.hist.length;j++){ var q=G.mk(S.hist[j][0],S.hist[j][1]); if(j===0) ctx.moveTo(q[0],q[1]); else ctx.lineTo(q[0],q[1]); }
+      ctx.strokeStyle='#b65a30'; ctx.lineWidth=2.4; ctx.stroke();
+      var cu=G.mk(S.hist[S.hist.length-1][0],S.hist[S.hist.length-1][1]);
+      ctx.beginPath(); ctx.arc(cu[0],cu[1],4.5,0,6.28); ctx.fillStyle='#b65a30'; ctx.fill();
+      tx('面积 = 位移',G.x+G.w-12,G.y+18,11,'#b65a30','right');
+    }
+  }
+},
+
+/* ===== 3 自由落体 ===== */
+{
+  grp:'第2章 匀变速直线运动', name:'自由落体', title:'自由落体运动',
+  form:'h = ½gt²　　v = gt', tip:'同一地点一切物体自由下落的加速度都相同；频闪照片上相邻位移之比为 1 : 3 : 5 : 7。',
+  params:[{k:'air',label:'空气阻力',type:'toggle',val:0,on:'有空气',off:'真空'}],
+  reset:function(S){ S.t=0; S.marks=[]; S.next=0.15; S.vFe=0; S.vFt=0; S.yFe=0; S.yFt=0; S.done=false; },
+  step:function(S,P,dt){
+    if (S.done) return;
+    S.t+=dt;
+    var g=9.8;
+    if (P.air){
+      S.vFe+= (g - 0.012*S.vFe*S.vFe)*dt;
+      S.vFt+= (g - 0.9*S.vFt)*dt;
+    } else {
+      S.vFe+=g*dt; S.vFt+=g*dt;
+    }
+    S.yFe+=S.vFe*dt; S.yFt+=S.vFt*dt;
+    if (S.t>=S.next){ S.next+=0.15; S.marks.push([S.t,S.yFe]); }
+    if (S.yFe>18) S.done=true;
+  },
+  read:function(S,P){ return [['时间 t',S.t.toFixed(2)+' s'],['铁球 v',S.vFe.toFixed(1)+' m/s'],['铁球下落',S.yFe.toFixed(1)+' m'],['羽毛下落',S.yFt.toFixed(1)+' m']]; },
+  draw:function(S,P){
+    var top=70, scl=16;
+    rr(250,top-14,400,380,14,'rgba(255,253,248,.55)','#d9cbb6',1.4);
+    tx(P.air?'有空气':'真 空',450,top+10,12,'#a89a84','center');
+    for (var k=0;k<13;k++){
+      var yy=top+k*28;
+      ctx.strokeStyle='rgba(222,213,198,.55)'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(268,yy); ctx.lineTo(286,yy); ctx.stroke();
+    }
+    var yFe=top+Math.min(350,S.yFe*scl), yFt=top+Math.min(350,S.yFt*scl);
+    ctx.save();
+    ctx.translate(560,yFt); ctx.rotate(0.5);
+    ctx.beginPath(); ctx.ellipse(0,0,13,5,0,0,6.28);
+    ctx.fillStyle='#e2d2b8'; ctx.fill();
+    ctx.strokeStyle='#b09a7c'; ctx.lineWidth=1.2; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-14,0); ctx.lineTo(14,0); ctx.stroke();
+    ctx.restore();
+    var gr=ctx.createRadialGradient(370,yFe-6,2,370,yFe,16);
+    gr.addColorStop(0,'#b8a58c'); gr.addColorStop(1,'#8e7a60');
+    ctx.beginPath(); ctx.arc(370,yFe,15,0,6.28); ctx.fillStyle=gr; ctx.fill();
+    tx('铁球',370,yFe+34,11,'#a89a84','center');
+    tx('羽毛',562,yFt+30,11,'#a89a84','center');
+    S.marks.forEach(function(mk){
+      var yy=top+mk[1]*scl;
+      if (yy>390) return;
+      ctx.beginPath(); ctx.arc(330,yy,3.4,0,6.28); ctx.fillStyle='rgba(182,90,48,.72)'; ctx.fill();
+    });
+    tx('频闪间隔 0.15 s　位移比 1 : 3 : 5 : 7 …',450,470,12,'#8c8275','center');
+  }
+},
+
+/* ===== 4 打点计时器 ===== */
+{
+  grp:'第2章 匀变速直线运动', name:'打点计时器', title:'用打点计时器测加速度',
+  form:'a = [(s₄+s₅+s₆) − (s₁+s₂+s₃)] / 9T²', tip:'纸带上相邻计数点间距逐渐增大，说明物体做加速运动；逐差法可以减小测量误差。',
+  params:[{k:'a',label:'小车加速度 a',min:0.5,max:4,step:0.5,val:1.5,unit:'m/s²'}],
+  reset:function(S){ S.t=0; S.v=0; S.pos=0; S.dots=[]; S.next=0.2; },
+  step:function(S,P,dt){
+    S.t+=dt; S.v+=P.a*dt; S.pos+=S.v*dt;
+    if (S.t>=S.next){ S.next+=0.2; S.dots.push(S.pos); if (S.dots.length>9) S.dots.shift(); }
+    if (S.pos>2.6){ S.t=0; S.v=0; S.pos=0; S.dots=[]; S.next=0.2; }
+  },
+  read:function(S,P){
+    var d=S.dots, m='—', last='—';
+    if (d.length>=7){
+      var s=[]; for (var i=1;i<d.length;i++) s.push(d[i]-d[i-1]);
+      var n=s.length;
+      m=(((s[n-1]+s[n-2]+s[n-3])-(s[n-4]+s[n-5]+s[n-6]))/(9*0.04)).toFixed(2)+' m/s²';
+    }
+    if (d.length>1) last=((d[d.length-1]-d[d.length-2])*100).toFixed(1)+' cm';
+    return [['计数间隔 T','0.2 s'],['实测加速度',m],['最后一段 s',last]];
+  },
+  draw:function(S,P){
+    var x0=70, tapeY=150, scl=200;
+    rr(x0-10,tapeY-30,760,60,8,'rgba(255,253,248,.85)','#e0d4bf',1.3);
+    var off=S.pos*scl;
+    S.dots.forEach(function(p){
+      var xx = x0 + 40 + p*scl - (off - 40);
+      if (xx<x0 || xx>x0+740) return;
+      ctx.beginPath(); ctx.arc(xx,tapeY,4.5,0,6.28); ctx.fillStyle='#b65a30'; ctx.fill();
+    });
+    rr(390,tapeY-52,120,104,10,'#f2e4cf','#cbae86',1.4);
+    tx('计时器',450,tapeY-2,12,'#8c8275','center');
+    tx('50 Hz',450,tapeY+16,10,'#b8ab96','center');
+    var py=430;
+    grd(py,40,860);
+    var cx=110 + S.pos*scl*0.55;
+    rr(cx-46,py-40,92,32,7,'#f2e4cf','#cbae86',1.3);
+    ctx.fillStyle='#cbb08c';
+    ctx.beginPath(); ctx.arc(cx-24,py-8,8,0,6.28); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx+24,py-8,8,0,6.28); ctx.fill();
+    ar(cx+52,py-58,cx+52+Math.min(120,S.v*30),py-58,'#7c8a53',2.5,'v');
+    tx('小车做匀加速直线运动，纸带上相邻点距越来越大',450,360,13,'#8c8275','center');
+  }
+},
+
+/* ===== 5 胡克定律 ===== */
+{
+  grp:'第3章 相互作用——力', name:'胡克定律', title:'弹力与弹簧伸长量',
+  form:'F = kx', tip:'在弹性限度内，弹簧的弹力与伸长量成正比，F-x 图像是一条过原点的直线。',
+  params:[{k:'k',label:'劲度系数 k',min:20,max:120,step:5,val:60,unit:'N/m'},
+          {k:'m',label:'钩码质量 m',min:0.2,max:2,step:0.1,val:0.8,unit:'kg'}],
+  reset:function(S,P){ S.x=P.m*9.8/P.k; S.v=0; S.t=0; },
+  step:function(S,P,dt){
+    var xe=P.m*9.8/P.k;
+    var damp=3.0*Math.sqrt(P.k/P.m);
+    S.v += (-P.k*(S.x-xe) - damp*S.v)/P.m*dt;
+    S.x += S.v*dt; S.t+=dt;
+    if (S.x < -0.05) { S.x=-0.05; S.v=0; }
+  },
+  read:function(S,P){ return [['重力 G',(P.m*9.8).toFixed(1)+' N'],['伸长量 x',(S.x*100).toFixed(1)+' cm'],['弹力 F',(P.k*S.x).toFixed(1)+' N'],['劲度 k',P.k+' N/m']]; },
+  draw:function(S,P){
+    var top=80, L0=120, xpx=Math.min(230,Math.max(-20,S.x*420));
+    ctx.strokeStyle='#cbb08c'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(180,top); ctx.lineTo(480,top); ctx.stroke();
+    ctx.strokeStyle='#e0d4bf'; ctx.lineWidth=1;
+    for (var i=0;i<13;i++){ ctx.beginPath(); ctx.moveTo(184+i*25,top); ctx.lineTo(196+i*25,top-12); ctx.stroke(); }
+    var y0=top, y1=top+L0+xpx, n=16;
+    ctx.beginPath(); ctx.moveTo(330,y0);
+    for (var j=0;j<n;j++){
+      var yy=y0+(y1-y0)*(j+0.5)/n, dir=(j%2?1:-1);
+      ctx.lineTo(330+dir*22, yy);
+    }
+    ctx.lineTo(330,y1);
+    ctx.strokeStyle='#a99376'; ctx.lineWidth=2.4; ctx.stroke();
+    rr(298,y1+6,64,44,8,'#f0dcc0','#c9a878',1.6);
+    tx(P.m.toFixed(1)+' kg',330,y1+34,12,'#7a6548','center');
+    ar(330,y1+70,330,y1+70+Math.min(90,P.m*9.8*3),'#b65a30',3,'G');
+    var G=plt(600,110,270,270,[0,0.35],[0,25],'x / m','F / N');
+    var a=G.mk(0,0), b=G.mk(0.35,P.k*0.35);
+    ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]);
+    ctx.strokeStyle='#b65a30'; ctx.lineWidth=2; ctx.stroke();
+    var cur=G.mk(Math.max(0,S.x),P.k*Math.max(0,S.x));
+    ctx.beginPath(); ctx.arc(cur[0],cur[1],5,0,6.28); ctx.fillStyle='#b65a30'; ctx.fill();
+    tx('斜率 = k',G.x+G.w-14,G.y+20,11,'#b65a30','right');
+  }
+},
+
+/* ===== 6 摩擦力 ===== */
+{
+  grp:'第3章 相互作用——力', name:'摩擦力', title:'静摩擦力与滑动摩擦力',
+  form:'f = μN　　静止时 f ≤ f最大', tip:'静摩擦力随外力增大而增大，达到最大值后变为滑动摩擦力，大小基本不变。',
+  params:[{k:'F',label:'水平拉力 F',min:0,max:40,step:1,val:10,unit:'N'},
+          {k:'m',label:'物块质量 m',min:1,max:5,step:0.5,val:2,unit:'kg'},
+          {k:'mu',label:'动摩擦因数 μ',min:0.1,max:0.8,step:0.05,val:0.3}],
+  reset:function(S){ S.x=0; S.v=0; S.t=0; S.f=0; S.a=0; },
+  step:function(S,P,dt){
+    var fm=P.mu*P.m*9.8;
+    if (Math.abs(S.v)<0.01 && P.F<=fm){ S.f=P.F; S.a=0; }
+    else { S.f=fm; S.a=(P.F-fm)/P.m; }
+    S.v+=S.a*dt; if (Math.abs(S.v)<0.005) S.v=0;
+    S.x+=S.v*dt;
+    if (S.x>5.2){ S.x=0; S.v=0; }
+  },
+  read:function(S,P){
+    var fm=P.mu*P.m*9.8;
+    var stt=(Math.abs(S.v)<0.01 && P.F<=fm)?'静止':'滑动';
+    return [['最大静摩擦',fm.toFixed(1)+' N'],['摩擦力 f',S.f.toFixed(1)+' N'],['加速度 a',S.a.toFixed(1)+' m/s²'],['状态',stt]];
+  },
+  draw:function(S,P){
+    var py=410, px=90+S.x*80;
+    grd(py,40,520);
+    rr(px-45,py-62,90,62,6,'#f0dfc6','#c9a878',1.5);
+    tx(P.m.toFixed(1)+' kg',px,py-32,12,'#7a6548','center');
+    ar(px+48,py-40,px+48+Math.min(130,P.F*3.2),py-40,'#7c8a53',3,'F');
+    if (S.f>0.3) ar(px-48,py-18,px-48-Math.min(90,S.f*3.2),py-18,'#b65a30',3,'f');
+    var fm=P.mu*P.m*9.8;
+    var G=plt(590,90,270,280,[0,42],[0,Math.max(25,fm*1.6)],'F / N','f / N');
+    var a1=G.mk(0,0), a2=G.mk(fm,fm), a3=G.mk(42,fm);
+    ctx.beginPath(); ctx.moveTo(a1[0],a1[1]); ctx.lineTo(a2[0],a2[1]); ctx.lineTo(a3[0],a3[1]);
+    ctx.strokeStyle='#b65a30'; ctx.lineWidth=2; ctx.stroke();
+    var cp=G.mk(P.F,Math.min(S.f,fm*1.5));
+    ctx.beginPath(); ctx.arc(cp[0],cp[1],5,0,6.28); ctx.fillStyle='#b65a30'; ctx.fill();
+    tx('f最大 = μmg',G.x+G.w-6,G.mk(0,P.mu*P.m*9.8)[1]-12,11,'#8c8275','right');
+  }
+},
+
+/* ===== 7 力的合成 ===== */
+{
+  grp:'第3章 相互作用——力', name:'力的合成', title:'平行四边形定则',
+  form:'F合² = F₁² + F₂² + 2F₁F₂cosθ', tip:'两个分力大小一定时，夹角越大，合力越小；夹角 120° 且两力相等时，合力等于分力。',
+  params:[{k:'f1',label:'分力 F₁',min:0,max:10,step:0.5,val:6,unit:'N'},
+          {k:'f2',label:'分力 F₂',min:0,max:10,step:0.5,val:6,unit:'N'},
+          {k:'th',label:'夹角 θ',min:0,max:180,step:5,val:60,unit:'°'}],
+  reset:function(S){ S.t=0; },
+  step:function(S,P,dt){ S.t+=dt; },
+  read:function(S,P){
+    var r=Math.PI/180, th=P.th*r;
+    var F=Math.sqrt(P.f1*P.f1+P.f2*P.f2+2*P.f1*P.f2*Math.cos(th));
+    var ang=Math.atan2(P.f2*Math.sin(th/2)-P.f1*Math.sin(th/2), P.f1*Math.cos(-th/2)+P.f2*Math.cos(th/2))/r;
+    return [['合力 F合',F.toFixed(1)+' N'],['合力方向',ang.toFixed(1)+'°'],['夹角 θ',P.th+'°']];
+  },
+  draw:function(S,P){
+    var ox=300, oy=390, s=24;
+    var th=P.th*Math.PI/180, base=-Math.PI/6, a1=base-th/2, a2=base+th/2;
+    var x1=ox+Math.cos(a1)*P.f1*s, y1=oy-Math.sin(a1)*P.f1*s;
+    var x2=ox+Math.cos(a2)*P.f2*s, y2=oy-Math.sin(a2)*P.f2*s;
+    var rx=x1+x2-ox, ry=y1+y2-oy;
+    ctx.setLineDash([6,6]); ctx.strokeStyle='#cbbfa8'; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ox+rx,oy+ry); ctx.lineTo(x2,y2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(ox,oy,4,0,6.28); ctx.fillStyle='#8c8275'; ctx.fill();
+    ar(ox,oy,x1,y1,'#7c8a53',3,'F₁');
+    ar(ox,oy,x2,y2,'#7c8a53',3,'F₂');
+    ar(ox,oy,ox+rx,oy+ry,'#b65a30',3.4,'F合');
+    ctx.beginPath(); ctx.arc(ox,oy,58,a1,a2);
+    ctx.strokeStyle='#cbb08c'; ctx.lineWidth=1.4; ctx.stroke();
+    tx(P.th+'°',ox+86*Math.cos(base),oy-86*Math.sin(base)+16,12,'#a89a84','center');
+    tx('两个分力从同一点出发，合力沿平行四边形的对角线',450,528,12.5,'#8c8275','center');
+  }
+},
+
+/* ===== 8 共点力平衡 ===== */
+{
+  grp:'第3章 相互作用——力', name:'共点力平衡', title:'三力平衡（悬挂小球）',
+  form:'2T·cos(θ/2) = mg', tip:'三个力平衡时，任意两个力的合力与第三个力等大反向；夹角越大，绳中张力越大。',
+  params:[{k:'m',label:'小球质量 m',min:0.5,max:5,step:0.5,val:2,unit:'kg'},
+          {k:'th',label:'两绳夹角 θ',min:20,max:150,step:5,val:80,unit:'°'}],
+  reset:function(S){ S.t=0; },
+  step:function(S,P,dt){ S.t+=dt; },
+  read:function(S,P){
+    var T=P.m*9.8/(2*Math.cos(P.th/2*Math.PI/180));
+    return [['重力 G',(P.m*9.8).toFixed(1)+' N'],['每根绳拉力 T',T.toFixed(1)+' N'],['三力合力','0（平衡）']];
+  },
+  draw:function(S,P){
+    var ax=450, ay=90, half=P.th/2*Math.PI/180, L=230;
+    var bx=ax+Math.sin(half)*L, by=ay+Math.cos(half)*L;
+    var cx=ax-Math.sin(half)*L, cy=ay+Math.cos(half)*L;
+    ctx.strokeStyle='#cbb08c'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(200,ay); ctx.lineTo(700,ay); ctx.stroke();
+    ctx.strokeStyle='#e0d4bf'; ctx.lineWidth=1;
+    for (var i=0;i<21;i++){ ctx.beginPath(); ctx.moveTo(204+i*25,ay); ctx.lineTo(216+i*25,ay-12); ctx.stroke(); }
+    ctx.strokeStyle='#a99376'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(cx,cy); ctx.stroke();
+    var gr=ctx.createRadialGradient(bx-6,by-6,3,bx,by,22);
+    gr.addColorStop(0,'#dfa887'); gr.addColorStop(1,'#b8734f');
+    ctx.beginPath(); ctx.arc(bx,by,20,0,6.28); ctx.fillStyle=gr; ctx.fill();
+    var T=P.m*9.8/(2*Math.cos(half)), scl=Math.min(1.7,120/T);
+    ar(bx,by,bx+Math.sin(half)*T*scl*0.55,by-Math.cos(half)*T*scl*0.55,'#7c8a53',2.6,'T');
+    ar(bx,by,bx-Math.sin(half)*T*scl*0.55,by-Math.cos(half)*T*scl*0.55,'#7c8a53',2.6,'T');
+    ar(bx,by,bx,by+Math.min(95,P.m*9.8*5),'#b65a30',2.8,'G');
+    tx('θ = '+P.th+'°',ax+8,ay+34,12,'#a89a84');
+  }
+},
+
+/* ===== 9 牛顿第一定律 ===== */
+{
+  grp:'第4章 运动和力的关系', name:'牛顿第一定律', title:'惯性：急刹车时人为什么会前倾',
+  form:'一切物体总保持匀速直线运动或静止状态', tip:'物体保持原有运动状态的性质叫惯性，惯性大小只由质量决定，与速度无关。',
+  params:[{k:'v0',label:'刹车前车速 v₀',min:3,max:12,step:1,val:8,unit:'m/s'}],
+  reset:function(S,P){ S.t=0; S.xb=0; S.vb=P.v0; S.xp=0; S.vp=P.v0; S.brake=false; },
+  step:function(S,P,dt){
+    S.t+=dt;
+    if (!S.brake && S.t>2.2){
+      S.brake=true;
+    }
+    if (S.brake){ S.vb=Math.max(0,S.vb-14*dt); }
+    if (S.vb>0.02){ S.xb+=S.vb*dt; }
+    if (S.xp < S.xb+1.6){ S.xp+=S.vp*dt; }
+    if (S.t>6.5){ S.t=0; S.xb=0; S.vb=P.v0; S.xp=0; S.vp=P.v0; S.brake=false; }
+  },
+  read:function(S,P){
+    return [['车速 v车',S.vb.toFixed(1)+' m/s'],['人的速度 v人',(S.xp<S.xb+1.6?S.vp:0).toFixed(1)+' m/s'],
+            ['状态',S.brake?'车已刹车':'匀速行驶']];
+  },
+  draw:function(S,P){
+    var py=450, scl=24;
+    var bx=100+S.xb*scl, px=100+S.xp*scl;
+    grd(py,30,870);
+    // 车
+    rr(bx-100,py-78,200,70,10,'#f2e4cf','#cbae86',1.5);
+    for (var i=0;i<4;i++) rr(bx-86+i*44,py-70,36,28,4,'#e7dcc6','#d3c1a3',1);
+    ctx.fillStyle='#cbb08c';
+    ctx.beginPath(); ctx.arc(bx-52,py-6,13,0,6.28); ctx.fill();
+    ctx.beginPath(); ctx.arc(bx+52,py-6,13,0,6.28); ctx.fill();
+    tx('车厢',bx,py-94,12,'#a89a84','center');
+    // 人
+    var base = py-78;
+    ctx.beginPath(); ctx.arc(px,base-46,11,0,6.28); ctx.fillStyle='#c98f6e'; ctx.fill();
+    rr(px-9,base-34,18,34,6,'#b8734f','#a4623f',1.2);
+    if (S.vp>0.1 && S.brake) ar(px+22,base-30,px+22+Math.min(70,S.vp*8),base-30,'#7c8a53',2.5,'v人');
+    tx('乘客',px,base-60,11,'#a89a84','center');
+    // 速度标注
+    ar(bx+100,py-70,bx+100+Math.min(110,S.vb*9),py-70,'#b65a30',2.8,'v车');
+    tx('刹车瞬间，乘客由于惯性仍保持原来的速度，向前倾倒',450,140,14,'#5b5246','center',true);
+  }
+},
+
+/* ===== 10 牛顿第二定律 ===== */
+{
+  grp:'第4章 运动和力的关系', name:'牛顿第二定律', title:'加速度与力、质量的关系',
+  form:'F合 = ma　　a = F合 / m', tip:'质量一定时 a 与 F 成正比；力一定时 a 与 m 成反比。',
+  params:[{k:'F',label:'水平推力 F',min:0,max:60,step:2,val:24,unit:'N'},
+          {k:'m',label:'物块质量 m',min:1,max:10,step:0.5,val:4,unit:'kg'},
+          {k:'mu',label:'动摩擦因数 μ',min:0,max:0.5,step:0.05,val:0.1}],
+  reset:function(S){ S.x=0; S.v=0; S.t=0; },
+  step:function(S,P,dt){
+    var fr=P.mu*P.m*9.8;
+    var Fn=P.F-fr, a=Fn>0?Fn/P.m:0;
+    if (a<=0){ S.v=0; }
+    S.a=a; S.Fn=Math.max(0,Fn);
+    S.v+=a*dt; S.x+=S.v*dt; S.t+=dt;
+    if (S.x>5.4){ S.x=0; S.v=0; S.t=0; }
+  },
+  read:function(S,P){
+    var fr=P.mu*P.m*9.8;
+    return [['合力 F合',Math.max(0,P.F-fr).toFixed(1)+' N'],['加速度 a',(S.a||0).toFixed(2)+' m/s²'],
+            ['F合/m',(Math.max(0,P.F-fr)/P.m).toFixed(2)+' m/s²'],['速度 v',(S.v||0).toFixed(1)+' m/s']];
+  },
+  draw:function(S,P){
+    var py=400, px=90+S.x*85;
+    grd(py,40,540);
+    rr(px-46,py-66,92,66,6,'#f0dfc6','#c9a878',1.5);
+    tx(P.m.toFixed(1)+' kg',px,py-34,12,'#7a6548','center');
+    ar(px+48,py-46,px+48+Math.min(120,P.F*1.9),py-46,'#7c8a53',3,'F');
+    if (P.mu>0.01) ar(px-48,py-24,px-48-Math.min(70,P.mu*P.m*9.8*1.9),py-24,'#b65a30',2.6,'f');
+    ar(px,py-72,px+Math.min(130,(S.a||0)*22),py-72,'#b65a30',3,'a');
+    // 图 a-F
+    var g=P.mu*9.8, Fmax=60;
+    var aMax=Math.max(4,(Fmax-g*P.m)/P.m*1.1);
+    var G=plt(600,90,260,270,[0,62],[0,aMax],'F / N','a / (m·s⁻²)');
+    var p0=G.mk(P.mu*P.m*9.8,0), p1=G.mk(Fmax,(Fmax-P.mu*P.m*9.8)/P.m);
+    ctx.beginPath(); ctx.moveTo(p0[0],p0[1]); ctx.lineTo(p1[0],p1[1]);
+    ctx.strokeStyle='#b65a30'; ctx.lineWidth=2; ctx.stroke();
+    var cp=G.mk(P.F,Math.min(aMax,(S.a||0)));
+    ctx.beginPath(); ctx.arc(cp[0],cp[1],5,0,6.28); ctx.fillStyle='#b65a30'; ctx.fill();
+    tx('斜率 = 1/m',G.x+G.w-14,G.y+20,11,'#b65a30','right');
+  }
+},
+
+/* ===== 11 牛顿第三定律 ===== */
+{
+  grp:'第4章 运动和力的关系', name:'牛顿第三定律', title:'作用力与反作用力',
+  form:'F′ = −F', tip:'作用力与反作用力大小相等、方向相反、作用在同一直线上，分别作用在两个物体上，永远不会抵消。',
+  params:[{k:'ma',label:'A 的质量',min:10,max:60,step:5,val:20,unit:'kg'},
+          {k:'mb',label:'B 的质量',min:10,max:60,step:5,val:50,unit:'kg'}],
+  reset:function(S,P){ S.t=0; S.xa=0; S.xb=0; S.va=0; S.vb=0; S.pushed=false; },
+  step:function(S,P,dt){
+    S.t+=dt;
+    if (!S.pushed && S.t>1.2){
+      S.pushed=true;
+      S.va=-2.6/(P.ma/20); S.vb=2.6/(P.mb/20);
+    }
+    if (S.pushed){ S.xa+=S.va*dt*40; S.xb+=S.vb*dt*40; }
+    if (S.t>6){ S.t=0; S.xa=0; S.xb=0; S.va=0; S.vb=0; S.pushed=false; }
+  },
+  read:function(S,P){
+    var F=20;
+    return [['F (A对B)','20 N →'],['F′ (B对A)','20 N ←'],
+            ['aA',(F/P.ma).toFixed(2)+' m/s²'],['aB',(F/P.mb).toFixed(2)+' m/s²']];
+  },
+  draw:function(S,P){
+    var py=430, ax=300+S.xa, bx=430+S.xb;
+    grd(py,30,870);
+    rr(ax-58,py-72,116,72,8,'#f0dfc6','#c9a878',1.5);
+    tx('A',ax,py-48,15,'#7a6548','center',true);
+    tx(P.ma+' kg',ax,py-26,11,'#a89a84','center');
+    rr(bx-46,py-124,92,124,8,'#e7dcc6','#c9a878',1.5);
+    tx('B',bx,py-100,15,'#7a6548','center',true);
+    tx(P.mb+' kg',bx,py-78,11,'#a89a84','center');
+    if (S.pushed && S.t<3.2){
+      ar(ax+66,py-40,ax+66-110,py-40,'#b65a30',3,'F′');
+      ar(bx-64,py-96,bx-64+110,py-96,'#7c8a53',3,'F');
+    }
+    tx('两车之间的作用力与反作用力总是等大反向',450,150,14,'#5b5246','center',true);
+    tx('质量小的 A 获得的加速度更大',450,178,12.5,'#8c8275','center');
+  }
+},
+
+/* ===== 12 超重与失重 ===== */
+{
+  grp:'第4章 运动和力的关系', name:'超重与失重', title:'电梯中的超重与失重',
+  form:'N = m(g + a)', tip:'加速度向上时超重，向下时失重，a = g 时完全失重；重力本身并没有改变。',
+  params:[{k:'a',label:'电梯加速度 a',min:-9,max:6,step:0.5,val:2,unit:'m/s²'}],
+  reset:function(S){ S.t=0; S.y=0; S.v=0; },
+  step:function(S,P,dt){
+    S.t+=dt;
+    S.v+=P.a*dt;
+    S.y+=S.v*dt;
+    if (S.y>3.2){ S.y=3.2; S.v=0; }
+    if (S.y<-3.2){ S.y=-3.2; S.v=0; }
+    if (S.t>9){ S.t=0; S.y=0; S.v=0; }
+  },
+  read:function(S,P){
+    var N=60*(9.8+P.a);
+    var stt = Math.abs(P.a)<0.05 ? '平衡状态' : (P.a>0 ? (Math.abs(P.a-9.8)<0.3?'完全失重':'超重') : '失重');
+    if (P.a>0) stt='超重';
+    return [['视重 N',N.toFixed(0)+' N'],['真实重力 G','588 N'],['状态',P.a===0?'平衡':(P.a>0?'超重':(Math.abs(P.a+9.8)<0.3?'完全失重':'失重'))]];
+  },
+  draw:function(S,P){
+    var cx=450, top=70, bot=500;
+    // 井道
+    rr(cx-140,top,280,430,10,'rgba(255,253,248,.5)','#e0d4bf',1.3);
+    ctx.strokeStyle='#e7dcc6'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(cx-110,top); ctx.lineTo(cx-110,bot); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx+110,top); ctx.lineTo(cx+110,bot); ctx.stroke();
+    var ey = 300 - S.y*46;
+    // 电梯
+    rr(cx-95,ey-90,190,150,10,'#f2e4cf','#cbae86',1.6);
+    // 人
+    var py=ey-10;
+    ctx.beginPath(); ctx.arc(cx,py-56,13,0,6.28); ctx.fillStyle='#c98f6e'; ctx.fill();
+    rr(cx-14,py-42,28,46,8,'#b8734f','#a4623f',1.2);
+    // 体重计
+    rr(cx-46,py+6,92,18,5,'#e7dcc6','#c9a878',1.2);
+    tx((60*(9.8+P.a)).toFixed(0)+' N',cx,py+40,13,P.a>0?'#b65a30':(P.a<0?'#7c8a53':'#5b5246'),'center',true);
+    // 力
+    ar(cx+70,py-56,cx+70,py-56+120,'#b65a30',2.6,'G');
+    ar(cx-70,py-14,cx-70,py-14-Math.min(130,(60*(9.8+P.a))*0.16),'#7c8a53',2.6,'N');
+    tx(Math.abs(P.a)<0.05 ? '加速度为零 → 视重 = 重力'
+        : (P.a>0 ? '加速度向上 → 超重' : '加速度向下 → 失重'),
+       450,top+22,13,'#8c8275','center');
+  }
+},
+
+/* ===== 13 斜面滑块 ===== */
+{
+  grp:'第4章 运动和力的关系', name:'斜面滑块', title:'斜面上的受力与加速度',
+  form:'a = g(sinθ − μcosθ)', tip:'沿斜面方向的重力分量 mg·sinθ 大于最大静摩擦 μmg·cosθ 时，物体才会下滑。',
+  params:[{k:'th',label:'倾角 θ',min:5,max:45,step:1,val:30,unit:'°'},
+          {k:'mu',label:'动摩擦因数 μ',min:0,max:0.8,step:0.05,val:0.3},
+          {k:'m',label:'物块质量 m',min:1,max:5,step:0.5,val:2,unit:'kg'}],
+  reset:function(S){ S.s=0; S.v=0; S.t=0; },
+  step:function(S,P,dt){
+    var th=P.th*Math.PI/180;
+    var gs=9.8*Math.sin(th), gf=P.mu*9.8*Math.cos(th);
+    var a = gs>gf ? gs-gf : 0;
+    S.a=a;
+    if (a>0){ S.v+=a*dt; S.s+=S.v*dt; if (S.s>3.6){ S.s=0; S.v=0; } }
+    else { S.v=0; }
+    S.t+=dt;
+  },
+  read:function(S,P){
+    var th=P.th*Math.PI/180;
+    var gs=9.8*Math.sin(th), gf=P.mu*9.8*Math.cos(th);
+    return [['下滑分力',(P.m*gs).toFixed(1)+' N'],['最大静摩擦',(P.m*gf).toFixed(1)+' N'],
+            ['是否滑动',gs>gf?'会下滑':'保持静止'],['加速度 a',(gs>gf?gs-gf:0).toFixed(1)+' m/s²']];
+  },
+  draw:function(S,P){
+    var th=P.th*Math.PI/180;
+    var ox=110, oy=490;
+    var hyp=Math.min(540, 320/Math.max(0.17,Math.sin(th)));
+    var L=hyp*Math.cos(th), H=hyp*Math.sin(th);
+    ctx.beginPath(); ctx.moveTo(ox,oy); ctx.lineTo(ox+L,oy); ctx.lineTo(ox+L,oy-H); ctx.closePath();
+    ctx.fillStyle='rgba(226,213,190,.6)'; ctx.fill();
+    ctx.strokeStyle='#c9a878'; ctx.lineWidth=2; ctx.stroke();
+    // 角
+    ctx.beginPath(); ctx.arc(ox,oy,60,-th,0); ctx.strokeStyle='#cbb08c'; ctx.lineWidth=1.4; ctx.stroke();
+    tx(P.th+'°',ox+70,oy-18,12,'#8c8275');
+    // 物块位置
+    var t=0.09+Math.min(0.86,S.s/3.6);
+    var bx=ox+L-t*L, by=oy-H+t*H;
+    ctx.save();
+    ctx.translate(bx,by);
+    ctx.rotate(-th);
+    rr(-34,-56,68,56,5,'#f0dfc6','#c9a878',1.5);
+    ctx.restore();
+    // 力
+    ar(bx,by-20,bx,by+70,'#b65a30',2.6,'mg');
+    ar(bx,by-20,bx-Math.sin(th)*70,by-20-Math.cos(th)*70,'#7c8a53',2.6,'N');
+    if (S.a>0) ar(bx+10,by-8,bx+10+Math.cos(th)*62,by-8-Math.sin(th)*62,'#a99376',2.4,'f');
+    tx('mg·sinθ 沿斜面向下　μmg·cosθ 沿斜面向上',450,96,13,'#5b5246','center',true);
+  }
+},
+
+/* ===== 14 连接体（滑轮） ===== */
+{
+  grp:'第4章 运动和力的关系', name:'连接体', title:'滑轮两侧的连接体',
+  form:'a = (m₁−m₂)g / (m₁+m₂)　　T = 2m₁m₂g / (m₁+m₂)', tip:'两物体加速度大小相同、绳中张力处处相等（轻绳、光滑滑轮）。',
+  params:[{k:'m1',label:'左侧质量 m₁',min:1,max:10,step:0.5,val:6,unit:'kg'},
+          {k:'m2',label:'右侧质量 m₂',min:1,max:10,step:0.5,val:3,unit:'kg'}],
+  reset:function(S){ S.y=0; S.v=0; S.t=0; },
+  step:function(S,P,dt){
+    var a=(P.m1-P.m2)*9.8/(P.m1+P.m2);
+    S.a=a;
+    S.v+=a*dt; S.y+=S.v*dt; S.t+=dt;
+    if (Math.abs(S.y)>1.35 || S.t>7){ S.y=0; S.v=0; S.t=0; }
+  },
+  read:function(S,P){
+    var a=(P.m1-P.m2)*9.8/(P.m1+P.m2);
+    var T=2*P.m1*P.m2*9.8/(P.m1+P.m2);
+    return [['加速度 a',a.toFixed(2)+' m/s²'],['绳中张力 T',T.toFixed(1)+' N'],
+            ['运动方向',P.m1>P.m2?'m₁ 下降':'m₁ 上升']];
+  },
+  draw:function(S,P){
+    var cx=450, top=110;
+    // 支架
+    ctx.strokeStyle='#cbb08c'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(280,top-48); ctx.lineTo(620,top-48); ctx.stroke();
+    // 滑轮
+    ctx.beginPath(); ctx.arc(cx,top,48,0,6.28);
+    ctx.fillStyle='#efe2cd'; ctx.fill();
+    ctx.strokeStyle='#c9a878'; ctx.lineWidth=3; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx,top,8,0,6.28); ctx.fillStyle='#c9a878'; ctx.fill();
+    var dy=S.y*60;
+    var y1=top+170+dy, y2=top+170-dy;
+    // 绳
+    ctx.strokeStyle='#a99376'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(cx-48,top); ctx.lineTo(cx-48,y1-30); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx+48,top); ctx.lineTo(cx+48,y2-30); ctx.stroke();
+    // 物块
+    rr(cx-48-40,y1-30,80,58,7,'#f0dfc6','#c9a878',1.5);
+    tx('m₁ '+P.m1+'kg',cx-48,y1,12,'#7a6548','center');
+    rr(cx+48-40,y2-30,80,58,7,'#e7dcc6','#c9a878',1.5);
+    tx('m₂ '+P.m2+'kg',cx+48,y2,12,'#7a6548','center');
+    if (Math.abs(S.a)>0.01){
+      var up = S.a>0 ? 1 : -1;
+      ar(cx-150,y1-8,cx-150,y1-8-up*54,'#b65a30',2.4,'a');
+      ar(cx+150,y2-8,cx+150,y2-8+up*54,'#b65a30',2.4,'a');
+    }
+    tx('同一根轻绳上张力处处相等，两物体加速度大小相等',450,530,12.5,'#8c8275','center');
+  }
+},
+
+/* ===== 15 板块模型 ===== */
+{
+  grp:'第4章 运动和力的关系', name:'板块模型', title:'滑块与长木板',
+  form:'共同加速度 a = F/(m+M)', tip:'当滑块与木板间的摩擦力不足以提供共同加速度时，两者发生相对滑动。',
+  params:[{k:'F',label:'作用在木板上的力 F',min:0,max:80,step:2,val:40,unit:'N'},
+          {k:'m',label:'滑块质量 m',min:1,max:5,step:0.5,val:2,unit:'kg'},
+          {k:'mu',label:'滑块与木板间 μ',min:0.05,max:0.6,step:0.05,val:0.2}],
+  reset:function(S){ S.t=0; S.xb=0; S.xB=0; S.vb=0; S.vB=0; },
+  step:function(S,P,dt){
+    var M=6, fm=P.mu*P.m*9.8;
+    var aT=P.F/(P.m+M);
+    var need=P.m*aT;
+    var ab, aB;
+    if (need<=fm){ ab=aT; aB=aT; }
+    else { ab=fm/P.m; aB=(P.F-fm)/M; }
+    S.ab=ab; S.aB=aB; S.slip = need>fm;
+    S.vb+=ab*dt; S.vB+=aB*dt;
+    S.xb+=S.vb*dt; S.xB+=S.vB*dt; S.t+=dt;
+    if (S.xB>4.2 || S.t>8){ S.t=0; S.xb=0; S.xB=0; S.vb=0; S.vB=0; }
+  },
+  read:function(S,P){
+    var M=6, fm=P.mu*P.m*9.8, aT=P.F/(P.m+M);
+    return [['滑块 a', (S.ab||0).toFixed(2)+' m/s²'],['木板 a', (S.aB||0).toFixed(2)+' m/s²'],
+            ['状态', S.slip?'发生相对滑动':'两者一起运动'],['共同加速度', aT.toFixed(2)+' m/s²']];
+  },
+  draw:function(S,P){
+    var py=420, scl=70;
+    grd(py,20,880);
+    var Bx=120+S.xB*scl, bx=Bx+40+S.xb*scl;
+    // 木板
+    rr(Bx-10,py-34,420,34,5,'#e7dcc6','#c9a878',1.5);
+    tx('木板 M = 6 kg',Bx+200,py-11,12,'#7a6548','center');
+    // 滑块
+    rr(bx-38,py-94,76,60,6,'#f0dfc6','#c9a878',1.5);
+    tx('m='+P.m+'kg',bx,py-64,12,'#7a6548','center');
+    // 力
+    ar(Bx+420,py-17,Bx+420+Math.min(110,P.F*1.3),py-17,'#7c8a53',3,'F');
+    if (S.slip && P.F>0){
+      ar(bx+40,py-42,bx+40+Math.min(70,S.ab*P.m*4),py-42,'#b65a30',2.2,'f');
+    }
+    tx(S.slip?'滑块与木板之间有相对滑动':'滑块与木板相对静止，一起加速',450,120,14,'#5b5246','center',true);
+  }
+},
+
+/* ===== 16 x-t 图像 ===== */
+{
+  grp:'第1章 运动的描述', name:'x-t 图像', title:'位移-时间图像',
+  form:'x = v₀t + ½at²', tip:'x-t 图线的斜率表示速度：斜率恒定→匀速；斜率变大→加速；斜率为零→静止。',
+  params:[{k:'v0',label:'初速度 v₀',min:0,max:10,step:1,val:4,unit:'m/s'},
+          {k:'a',label:'加速度 a',min:-2,max:2,step:0.5,val:1,unit:'m/s²'}],
+  reset:function(S){ S.t=0; S.x=0; S.hist=[]; },
+  step:function(S,P,dt){
+    S.t+=dt;
+    S.x=Math.max(0,P.v0*S.t+0.5*P.a*S.t*S.t);
+    S.v=P.v0+P.a*S.t;
+    S.hist.push([S.t,S.x]);
+    if (S.t>5.9 || S.x>15){ S.t=0; S.x=0; S.hist=[]; }
+  },
+  read:function(S,P){ return [['时间 t',S.t.toFixed(1)+' s'],['位移 x',S.x.toFixed(1)+' m'],['速度 v',(S.v||0).toFixed(1)+' m/s']]; },
+  draw:function(S,P){
+    var py=430;
+    grd(py,40,520);
+    var cxp=70+Math.min(430,S.x*28);
+    rr(cxp-40,py-38,80,34,7,'#f2e4cf','#cbae86',1.3);
+    ctx.fillStyle='#cbb08c';
+    ctx.beginPath(); ctx.arc(cxp-22,py-4,8,0,6.28); ctx.fill();
+    ctx.beginPath(); ctx.arc(cxp+22,py-4,8,0,6.28); ctx.fill();
+    var G=plt(590,70,270,300,[0,6],[-2,22],'t / s','x / m');
+    if (S.hist.length>1){
+      ctx.beginPath();
+      for (var i=0;i<S.hist.length;i++){ var q=G.mk(S.hist[i][0],S.hist[i][1]); if(i===0) ctx.moveTo(q[0],q[1]); else ctx.lineTo(q[0],q[1]); }
+      ctx.strokeStyle='#b65a30'; ctx.lineWidth=2.4; ctx.stroke();
+      var cu=G.mk(S.hist[S.hist.length-1][0],S.hist[S.hist.length-1][1]);
+      ctx.beginPath(); ctx.arc(cu[0],cu[1],4.5,0,6.28); ctx.fillStyle='#b65a30'; ctx.fill();
+    }
+    tx('图线斜率 = 速度',G.x+G.w-8,G.y+18,11,'#b65a30','right');
+  }
+},
+
+/* ===== 17 竖直上抛 ===== */
+{
+  grp:'第2章 匀变速直线运动', name:'竖直上抛', title:'竖直上抛运动',
+  form:'h = v₀t − ½gt²　　v = v₀ − gt', tip:'上升与下落过程加速度都是 g（方向竖直向下），上升时间等于下落时间，全程对称。',
+  params:[{k:'v0',label:'抛出速度 v₀',min:8,max:24,step:1,val:16,unit:'m/s'}],
+  reset:function(S){ S.t=0; S.h=0; S.marks=[]; S.next=0.2; },
+  step:function(S,P,dt){
+    S.t+=dt;
+    S.h=P.v0*S.t-4.9*S.t*S.t;
+    S.v=P.v0-9.8*S.t;
+    if (S.t>=S.next){ S.next+=0.2; S.marks.push([S.t,S.h]); }
+    if (S.h<0 && S.t>0.3){ S.t=0; S.h=0; S.marks=[]; S.next=0.2; }
+  },
+  read:function(S,P){
+    var hm=P.v0*P.v0/19.6;
+    return [['时间 t',S.t.toFixed(2)+' s'],['高度 h',Math.max(0,S.h).toFixed(1)+' m'],
+            ['速度 v',(S.v||0).toFixed(1)+' m/s'],['最大高度',hm.toFixed(1)+' m']];
+  },
+  draw:function(S,P){
+    var gy=500, scl=11;
+    grd(gy,300,620);
+    var hm=P.v0*P.v0/19.6;
+    // 标尺
+    ctx.strokeStyle='#ded5c6'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(330,gy); ctx.lineTo(330,gy-hm*scl-40); ctx.stroke();
+    for (var i=0;i<=Math.ceil(hm/5);i++){
+      var yy=gy-i*5*scl;
+      ctx.beginPath(); ctx.moveTo(326,yy); ctx.lineTo(336,yy); ctx.stroke();
+      tx((i*5)+'m',316,yy,10,'#b8ab96','right');
+    }
+    // 最高点
+    ctx.setLineDash([5,5]);
+    ctx.beginPath(); ctx.moveTo(300,gy-hm*scl); ctx.lineTo(560,gy-hm*scl);
+    ctx.strokeStyle='#cbbfa8'; ctx.stroke(); ctx.setLineDash([]);
+    tx('最高点 v = 0',562,gy-hm*scl,11,'#a89a84');
+    // 频闪轨迹
+    S.marks.forEach(function(m){
+      if (m[1]<0) return;
+      ctx.beginPath(); ctx.arc(430,gy-m[1]*scl,2.6,0,6.28);
+      ctx.fillStyle='rgba(182,90,48,.45)'; ctx.fill();
+    });
+    // 球
+    var by=gy-Math.max(0,S.h)*scl;
+    var gr=ctx.createRadialGradient(430,by-5,2,430,by,16);
+    gr.addColorStop(0,'#dfa887'); gr.addColorStop(1,'#b8734f');
+    ctx.beginPath(); ctx.arc(430,by,15,0,6.28); ctx.fillStyle=gr; ctx.fill();
+    if (S.v>0.2) ar(470,by,470,by-56,'#7c8a53',2.6,'v');
+    else if (S.v<-0.2) ar(470,by,470,by+56,'#7c8a53',2.6,'v');
+    ar(390,by,390,by+56,'#b65a30',2.6,'g');
+    tx('每隔 0.2 s 的频闪位置：上升越来越密，下落越来越疏',450,90,12.5,'#8c8275','center');
+  }
+},
+
+/* ===== 18 追及相遇 ===== */
+{
+  grp:'第2章 匀变速直线运动', name:'追及相遇', title:'警车追匀速行驶的卡车',
+  form:'½at² = s₀ + vt', tip:'速度相等时两车距离最大（或最小）；能否追上取决于位移关系，而不是速度大小。',
+  params:[{k:'v',label:'卡车速度 v',min:4,max:12,step:1,val:8,unit:'m/s'},
+          {k:'a',label:'警车加速度 a',min:1,max:5,step:0.5,val:2,unit:'m/s²'}],
+  reset:function(S,P){ S.t=0; S.xp=0; S.vp=0; S.xt=30; S.gap=30; S.caught=false; },
+  step:function(S,P,dt){
+    S.t+=dt;
+    S.vp+=P.a*dt;
+    S.xp+=S.vp*dt;
+    S.xt=30+P.v*S.t;
+    S.gap=S.xt-S.xp;
+    if (!S.caught && S.xp>=S.xt) S.caught=true;
+    if (S.t>12){ S.t=0; S.xp=0; S.vp=0; S.xt=30; S.gap=30; S.caught=false; }
+  },
+  read:function(S,P){
+    return [['时间 t',S.t.toFixed(1)+' s'],['警车速度',S.vp.toFixed(1)+' m/s'],
+            ['两车间距',Math.max(0,S.gap).toFixed(1)+' m'],['是否追上',S.caught?'已追上':'未追上']];
+  },
+  draw:function(S,P){
+    var py=430, scl=7;
+    grd(py,30,870);
+    var xp=60+S.xp*scl, xt=60+S.xt*scl;
+    // 警车
+    rr(xp-52,py-46,104,40,8,'#e7dcc6','#cbae86',1.4);
+    ctx.fillStyle='#cbb08c';
+    ctx.beginPath(); ctx.arc(xp-28,py-6,9,0,6.28); ctx.fill();
+    ctx.beginPath(); ctx.arc(xp+28,py-6,9,0,6.28); ctx.fill();
+    tx('警车',xp,py-68,11,'#8c8275','center');
+    // 卡车
+    rr(xt-70,py-72,140,66,9,'#f2e4cf','#cbae86',1.5);
+    ctx.fillStyle='#cbb08c';
+    ctx.beginPath(); ctx.arc(xt-38,py-6,11,0,6.28); ctx.fill();
+    ctx.beginPath(); ctx.arc(xt+38,py-6,11,0,6.28); ctx.fill();
+    tx('卡车',xt,py-94,11,'#8c8275','center');
+    // 间距标注
+    if (xp<xt){
+      var mid=(xp+xt)/2;
+      ctx.strokeStyle='#b65a30'; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.moveTo(xp+54,py-110); ctx.lineTo(xt-72,py-110); ctx.stroke();
+      tx('间距 '+Math.max(0,S.gap).toFixed(0)+' m',mid,py-124,12,'#b65a30','center',true);
+    }
+    tx(S.caught?'警车追上卡车！':'警车做匀加速，卡车匀速',450,140,15,'#5b5246','center',true);
+  }
+},
+
+/* ===== 19 刹车距离 ===== */
+{
+  grp:'第2章 匀变速直线运动', name:'刹车距离', title:'反应时间与制动距离',
+  form:'x = v·t反 + v²/2a', tip:'停车距离 = 反应时间内行驶的距离 + 制动距离；速度越大，制动距离增长得越快。',
+  params:[{k:'v0',label:'车速 v',min:8,max:24,step:1,val:16,unit:'m/s'},
+          {k:'tr',label:'反应时间 t反',min:0.3,max:1.2,step:0.1,val:0.6,unit:'s'}],
+  reset:function(S,P){ S.t=0; S.x=0; S.v=P.v0; S.braking=false; S.hit=false; S.hold=0; },
+  step:function(S,P,dt){
+    S.t+=dt;
+    if (!S.braking && S.t>P.tr){ S.braking=true; }
+    if (S.braking){ S.v=Math.max(0,S.v-8*dt); }
+    S.x+=S.v*dt;
+    if (S.x>62 && !S.hit) S.hit=true;
+    if (S.v<=0){ S.hold+=dt; if (S.hold>2.2){ S.t=0; S.x=0; S.v=P.v0; S.braking=false; S.hit=false; S.hold=0; } }
+  },
+  read:function(S,P){
+    var d1=P.v0*P.tr, d2=P.v0*P.v0/16;
+    return [['反应距离',d1.toFixed(1)+' m'],['制动距离',d2.toFixed(1)+' m'],
+            ['停车距离',(d1+d2).toFixed(1)+' m'],['当前车速',S.v.toFixed(1)+' m/s']];
+  },
+  draw:function(S,P){
+    var py=430, scl=11.5;
+    grd(py,20,880);
+    // 停止线与行人
+    var wx=40+62*scl;
+    ctx.setLineDash([6,6]); ctx.strokeStyle='#b65a30'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(wx,py-120); ctx.lineTo(wx,py); ctx.stroke(); ctx.setLineDash([]);
+    tx('行人',wx,py-132,11,'#b65a30','center');
+    // 车
+    var cx=40+S.x*scl;
+    rr(cx-52,py-52,104,44,8,S.hit?'#f2d3c5':'#f2e4cf','#cbae86',1.4);
+    ctx.fillStyle='#cbb08c';
+    ctx.beginPath(); ctx.arc(cx-28,py-8,9,0,6.28); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx+28,py-8,9,0,6.28); ctx.fill();
+    if (S.hit){
+      tx('撞上行人！',cx,py-92,15,'#b65a30','center',true);
+    } else {
+      // 阶段条
+      var d1=P.v0*P.tr*scl, d2=(P.v0*P.v0/16)*scl;
+      var b1=40;
+      ctx.fillStyle='rgba(124,138,83,.35)';
+      ctx.fillRect(b1,py+14,d1,12);
+      ctx.fillStyle='rgba(182,90,48,.35)';
+      ctx.fillRect(b1+d1,py+14,d2,12);
+      tx('反应距离',b1+d1/2,py+44,11,'#7c8a53','center');
+      tx('制动距离',b1+d1+d2/2,py+44,11,'#b65a30','center');
+      tx('停车距离 '+(P.v0*P.tr+P.v0*P.v0/16).toFixed(1)+' m',450,120,14,'#5b5246','center',true);
+    }
+  }
+},
+
+/* ===== 20 三角支架 ===== */
+{
+  grp:'第3章 相互作用——力', name:'三角支架', title:'轻杆与绳的受力',
+  form:'T = G / sinθ　　F杆 = G / tanθ', tip:'三力平衡时，把三个力首尾相接可以构成闭合三角形；θ 越小，杆和绳受力越大。',
+  params:[{k:'G',label:'悬挂物重 G',min:10,max:50,step:2,val:30,unit:'N'},
+          {k:'th',label:'绳与杆夹角 θ',min:20,max:70,step:2,val:40,unit:'°'}],
+  reset:function(S){ S.t=0; },
+  step:function(S,P,dt){ S.t+=dt; },
+  read:function(S,P){
+    var th=P.th*Math.PI/180;
+    return [['绳中张力 T',(P.G/Math.sin(th)).toFixed(1)+' N'],['杆的弹力 F',(P.G/Math.tan(th)).toFixed(1)+' N'],['夹角 θ',P.th+'°']];
+  },
+  draw:function(S,P){
+    var wx=230, ay=340, L=280;
+    var th=P.th*Math.PI/180;
+    var A=[wx+L,ay], C=[wx,Math.max(110,ay-L*Math.tan(th)-40)];
+    // 墙
+    ctx.strokeStyle='#cbb08c'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(wx,90); ctx.lineTo(wx,470); ctx.stroke();
+    ctx.strokeStyle='#e0d4bf'; ctx.lineWidth=1;
+    for (var i=0;i<15;i++){ ctx.beginPath(); ctx.moveTo(wx,96+i*26); ctx.lineTo(wx-12,108+i*26); ctx.stroke(); }
+    // 杆
+    ctx.strokeStyle='#a99376'; ctx.lineWidth=6; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(wx,ay); ctx.lineTo(A[0],A[1]); ctx.stroke();
+    // 绳
+    ctx.strokeStyle='#b8734f'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(C[0],C[1]); ctx.lineTo(A[0],A[1]); ctx.stroke();
+    // 重物
+    rr(A[0]-16,A[1]+12,32,44,6,'#f0dcc0','#c9a878',1.4);
+    tx(P.G+' N',A[0]+30,A[1]+34,12,'#7a6548','left');
+    // 力
+    var T=P.G/Math.sin(th), F=P.G/Math.tan(th);
+    var sc=110/Math.max(T,F,P.G);
+    var dx=C[0]-A[0], dy=C[1]-A[1], dl=Math.hypot(dx,dy);
+    var ux=dx/dl, uy=dy/dl;
+    ar(A[0],A[1],A[0]+ux*T*sc,A[1]+uy*T*sc,'#7c8a53',2.8);
+    tx('T',A[0]+ux*T*sc-14,A[1]+uy*T*sc-12,12,'#7c8a53','center',true);
+    ar(A[0],A[1],A[0]-F*sc,A[1],'#b65a30',2.8);
+    tx('F杆',A[0]-F*sc-14,A[1]-12,12,'#b65a30','center',true);
+    ar(A[0],A[1],A[0],A[1]+P.G*sc,'#8e7a60',2.6);
+    tx('G',A[0]-14,A[1]+P.G*sc+10,12,'#8e7a60','center',true);
+    tx('θ = '+P.th+'°',A[0]-64,A[1]-64,12,'#8c8275','right');
+  }
+},
+
+/* ===== 21 动态平衡 ===== */
+{
+  grp:'第3章 相互作用——力', name:'动态平衡', title:'球靠墙：绳的拉力与墙的弹力',
+  form:'T = G / cosθ　　N = G·tanθ', tip:'三力平衡的动态分析：一个力大小方向不变，一个力方向不变，第三个力的方向变化时，用力的三角形判断增减。',
+  params:[{k:'G',label:'球重 G',min:10,max:50,step:2,val:30,unit:'N'},
+          {k:'th',label:'绳与墙夹角 θ',min:15,max:60,step:2,val:35,unit:'°'}],
+  reset:function(S){ S.t=0; },
+  step:function(S,P,dt){ S.t+=dt; },
+  read:function(S,P){
+    var th=P.th*Math.PI/180;
+    return [['绳的拉力 T',(P.G/Math.cos(th)).toFixed(1)+' N'],['墙的弹力 N',(P.G*Math.tan(th)).toFixed(1)+' N'],['重力 G',P.G+' N']];
+  },
+  draw:function(S,P){
+    var wx=300, oy=110, r=44;
+    var th=P.th*Math.PI/180;
+    var L=(r+6)/Math.sin(th);
+    var bx=wx+r, by=oy+L*Math.cos(th);
+    // 墙
+    ctx.strokeStyle='#cbb08c'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(wx,80); ctx.lineTo(wx,500); ctx.stroke();
+    ctx.strokeStyle='#e0d4bf'; ctx.lineWidth=1;
+    for (var i=0;i<16;i++){ ctx.beginPath(); ctx.moveTo(wx,86+i*26); ctx.lineTo(wx-12,98+i*26); ctx.stroke(); }
+    // 绳
+    ctx.strokeStyle='#b8734f'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(wx,oy); ctx.lineTo(bx,by); ctx.stroke();
+    // 球
+    var gr=ctx.createRadialGradient(bx-12,by-12,4,bx,by,r);
+    gr.addColorStop(0,'#dfa887'); gr.addColorStop(1,'#b3563a');
+    ctx.beginPath(); ctx.arc(bx,by,r,0,6.28); ctx.fillStyle=gr; ctx.fill();
+    // 力
+    var T=P.G/Math.cos(th), N=P.G*Math.tan(th);
+    var s1=Math.min(2.2,150/T), s2=Math.min(2.2,150/N);
+    ar(bx,by,bx-Math.sin(th)*T*s1,by-Math.cos(th)*T*s1,'#7c8a53',2.8,'T');
+    ar(bx,by,bx-N*s2*0.6,by,'#b65a30',2.8,'N');
+    ar(bx,by,bx,by+Math.min(110,P.G*2.4),'#8e7a60',2.6,'G');
+    tx('θ = '+P.th+'°',bx+70,by-60,12,'#8c8275');
+    // 三角形
+    var ox2=700, oy2=420, k=Math.min(2.0,150/Math.max(T,P.G));
+    ctx.beginPath(); ctx.moveTo(ox2,oy2); ctx.lineTo(ox2,oy2-P.G*k); ctx.lineTo(ox2+ (T*Math.sin(th))*k, oy2); ctx.closePath();
+    ctx.strokeStyle='#cbbfa8'; ctx.lineWidth=1.6; ctx.stroke();
+    tx('力三角形',ox2,oy2+24,11,'#a89a84');
+  }
+},
+
+/* ===== 22 水平传送带 ===== */
+{
+  grp:'第4章 运动和力的关系', name:'水平传送带', title:'物块放上水平传送带',
+  form:'a = μg（相对滑动时）', tip:'物块与传送带速度不同时受滑动摩擦而加速；达到带速后若不再需要摩擦，则与传送带一起匀速运动。',
+  params:[{k:'V',label:'带速 v带',min:1,max:8,step:0.5,val:4,unit:'m/s'},
+          {k:'v0',label:'物块初速度 v₀',min:0,max:8,step:0.5,val:0,unit:'m/s'},
+          {k:'mu',label:'动摩擦因数 μ',min:0.1,max:0.6,step:0.05,val:0.3}],
+  reset:function(S){ S.x=0; S.v=0; S.t=0; S.a=0; },
+  step:function(S,P,dt){
+    if (Math.abs(S.v-P.V)<0.03){ S.v=P.V; S.a=0; }
+    else { S.a=(S.v<P.V?1:-1)*P.mu*9.8; S.v+=S.a*dt; }
+    S.x+=S.v*dt; S.t+=dt;
+    if (S.x>8.6){ S.x=0; S.v=P.v0; S.t=0; }
+  },
+  read:function(S,P){
+    var rel=(S.v-P.V);
+    return [['物块速度',S.v.toFixed(2)+' m/s'],['传送带速度',P.V.toFixed(1)+' m/s'],
+            ['加速度 a',(S.a||0).toFixed(1)+' m/s²'],['相对滑动',Math.abs(rel)>0.03?'有（摩擦沿'+(rel<0?'运动方向':'反方向')+'）':'无（共速）']];
+  },
+  draw:function(S,P){
+    var cy=380, x0=110, x1=830;
+    // 传送带
+    rr(x0,cy,720,54,14,'#e7dcc6','#c9a878',1.6);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x0,cy,x1-x0,54); ctx.clip();
+    var off=(((S.bo=(S.bo||0))) + P.V*26*0.016)%36;
+    S.bo=off;
+    ctx.strokeStyle='rgba(160,140,110,.55)'; ctx.lineWidth=3;
+    for (var x=x0-40;x<x1+40;x+=36){
+      ctx.beginPath(); ctx.moveTo(x+off,cy+6); ctx.lineTo(x+off-10,cy+48); ctx.stroke();
+    }
+    ctx.restore();
+    // 滚筒
+    [x0,x1].forEach(function(rx){
+      ctx.beginPath(); ctx.arc(rx,cy+27,15,0,6.28);
+      ctx.fillStyle='#efe2cd'; ctx.fill();
+      ctx.strokeStyle='#c9a878'; ctx.lineWidth=2; ctx.stroke();
+    });
+    // 物块
+    var bx=x0+40+S.x*80;
+    rr(bx-40,cy-58,80,58,5,'#f0dfc6','#c9a878',1.5);
+    tx('m',bx,cy-30,13,'#7a6548','center',true);
+    // 箭头
+    ar(bx+44,cy-74,bx+44+Math.min(110,S.v*13),cy-74,'#7c8a53',2.6,'v');
+    var beltArrowY=cy+80;
+    ar(x0+120,beltArrowY,x0+120+Math.min(110,P.V*13),beltArrowY,'#b65a30',2.6,'v带');
+    if (Math.abs(S.v-P.V)>0.05){
+      var dir=(S.v<P.V?1:-1);
+      ar(bx-46,cy-20,bx-46+dir*70,cy-20,'#8e7a60',2.6,'f');
+    }
+    tx('物块先受滑动摩擦加速，共速后随带匀速',450,140,14,'#5b5246','center',true);
+  }
+},
+
+/* ===== 23 倾斜传送带 ===== */
+{
+  grp:'第4章 运动和力的关系', name:'倾斜传送带', title:'物块放上倾斜传送带',
+  form:'a = g(μcosθ − sinθ)', tip:'能否被带上行取决于 μ 与 tanθ 的大小关系：μ > tanθ 才能被摩擦力带动上行。',
+  params:[{k:'th',label:'倾角 θ',min:15,max:35,step:1,val:25,unit:'°'},
+          {k:'V',label:'带速 v带',min:1,max:5,step:0.5,val:3,unit:'m/s'},
+          {k:'mu',label:'动摩擦因数 μ',min:0.3,max:0.9,step:0.05,val:0.6}],
+  reset:function(S){ S.s=0; S.v=0; S.t=0; },
+  step:function(S,P,dt){
+    var th=P.th*Math.PI/180;
+    var gs=9.8*Math.sin(th), gf=P.mu*9.8*Math.cos(th);
+    var a;
+    if (S.v<P.V-0.03) a=gf-gs;
+    else if (S.v>P.V+0.03) a=-gf-gs;
+    else a = (P.mu>=Math.tan(th)) ? 0 : -(gs-gf);
+    S.a=a;
+    S.v+=a*dt; S.s+=S.v*dt; S.t+=dt;
+    if (S.s>3.4 || S.s<-0.2){ S.s=0; S.v=0; S.t=0; }
+    if (S.v<0) S.v=0;
+  },
+  read:function(S,P){
+    var th=P.th*Math.PI/180;
+    return [['物块速度',(S.v||0).toFixed(2)+' m/s'],['加速度 a',(S.a||0).toFixed(1)+' m/s²'],
+            ['μ 与 tanθ',(P.mu).toFixed(2)+' / '+Math.tan(th).toFixed(2)],
+            ['能否上行',P.mu>=Math.tan(th)?'能（随带匀速）':'不能（会下滑）']];
+  },
+  draw:function(S,P){
+    var th=P.th*Math.PI/180;
+    var ox=150, oy=470, L=520, H=L*Math.tan(th);
+    ctx.save();
+    ctx.translate(ox,oy); ctx.rotate(-th);
+    rr(0,-56,L,56,12,'#e7dcc6','#c9a878',1.6);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0,-56,L,56); ctx.clip();
+    var off=(((S.b2=(S.b2||0))) + P.V*26*0.016)%36;
+    S.b2=off;
+    ctx.strokeStyle='rgba(160,140,110,.5)'; ctx.lineWidth=3;
+    for (var x=-40;x<L+40;x+=36){
+      ctx.beginPath(); ctx.moveTo(x+off,-50); ctx.lineTo(x+off+14,0); ctx.stroke();
+    }
+    ctx.restore();
+    [0,L].forEach(function(rx){
+      ctx.beginPath(); ctx.arc(rx,-28,14,0,6.28);
+      ctx.fillStyle='#efe2cd'; ctx.fill();
+      ctx.strokeStyle='#c9a878'; ctx.lineWidth=2; ctx.stroke();
+    });
+    // 物块
+    var bs=Math.max(0,Math.min(L, 40+S.s*120));
+    rr(bs-36,-100,72,46,5,'#f0dfc6','#c9a878',1.5);
+    tx('m',bs,-74,13,'#7a6548','center',true);
+    ctx.restore();
+    tx('传送带沿斜面向上运动',450,120,14,'#5b5246','center',true);
+    var ok=P.mu>=Math.tan(th);
+    tx(ok?'μ > tanθ：物块最终随带一起匀速上行':'μ < tanθ：摩擦力不足以带动，物块下滑',
+       450,148,12.5,ok?'#7c8a53':'#b65a30','center');
+  }
+},
+
+/* ===== 24 绳与弹簧的瞬时性 ===== */
+{
+  grp:'第4章 运动和力的关系', name:'瞬时性问题', title:'剪断绳瞬间的加速度',
+  form:'aA = g(1 + mB/mA)　　aB = 0', tip:'绳的弹力可以突变，弹簧的弹力不能突变——剪断上方绳的瞬间，弹簧仍保持原来的弹力。',
+  params:[{k:'mA',label:'A 的质量',min:0.5,max:3,step:0.5,val:1,unit:'kg'},
+          {k:'mB',label:'B 的质量',min:0.5,max:3,step:0.5,val:2,unit:'kg'}],
+  reset:function(S){ S.t=0; S.cut=false; S.ya=0; S.vb=0; },
+  step:function(S,P,dt){
+    S.t+=dt;
+    if (!S.cut && S.t>1.6) S.cut=true;
+    if (S.cut){
+      S.ya += 0.5*P.mA*0; // 由下方统一处理
+      S.va = 9.8*(1+P.mB/P.mA);
+      S.yA = S.yA || 0;
+      S.yA += S.va*dt*dt*0.5 + (S.vA||0)*dt;
+      S.vA = (S.vA||0) + S.va*dt;
+      S.yB = S.yB || 0;
+      S.vB = 0;
+    }
+    if (S.t>6){ S.t=0; S.cut=false; S.yA=0; S.vA=0; S.yB=0; S.vB=0; }
+  },
+  read:function(S,P){
+    return [['剪断后 aA',(9.8*(1+P.mB/P.mA)).toFixed(1)+' m/s²'],['剪断后 aB','0'],
+            ['状态',S.cut?'已剪断':'绳完好'],['弹簧弹力',(P.mB*9.8).toFixed(1)+' N']];
+  },
+  draw:function(S,P){
+    var cx=450, y0=90;
+    // 天花板
+    ctx.strokeStyle='#cbb08c'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(330,y0); ctx.lineTo(570,y0); ctx.stroke();
+    ctx.strokeStyle='#e0d4bf'; ctx.lineWidth=1;
+    for (var i=0;i<9;i++){ ctx.beginPath(); ctx.moveTo(334+i*26,y0); ctx.lineTo(346+i*26,y0-12); ctx.stroke(); }
+    var ay=230+(S.yA||0)*40;
+    // 绳
+    if (!S.cut){
+      ctx.strokeStyle='#b8734f'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(cx,y0); ctx.lineTo(cx,ay-34); ctx.stroke();
+    } else {
+      ctx.setLineDash([5,7]); ctx.strokeStyle='#d8c6ae'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(cx,y0); ctx.lineTo(cx,y0+46); ctx.stroke(); ctx.setLineDash([]);
+      tx('绳已剪断',cx+16,y0+30,11,'#b65a30');
+    }
+    // A 球
+    var gr=ctx.createRadialGradient(cx-6,ay-6,3,cx,ay,30);
+    gr.addColorStop(0,'#dfa887'); gr.addColorStop(1,'#b3563a');
+    ctx.beginPath(); ctx.arc(cx,ay,28,0,6.28); ctx.fillStyle=gr; ctx.fill();
+    tx('A',cx,ay+2,14,'#fff6ec','center',true);
+    // 弹簧
+    var sy0=ay+28, sy1=360;
+    ctx.beginPath(); ctx.moveTo(cx,sy0);
+    for (var j=0;j<12;j++){
+      var yy=sy0+(sy1-sy0)*(j+0.5)/12, dir=(j%2?1:-1);
+      ctx.lineTo(cx+dir*18,yy);
+    }
+    ctx.lineTo(cx,sy1);
+    ctx.strokeStyle='#a99376'; ctx.lineWidth=2.2; ctx.stroke();
+    // B 球
+    var by=sy1+30;
+    var gr2=ctx.createRadialGradient(cx-6,by-6,3,cx,by,26);
+    gr2.addColorStop(0,'#e5c39a'); gr2.addColorStop(1,'#c19a63');
+    ctx.beginPath(); ctx.arc(cx,by,24,0,6.28); ctx.fillStyle=gr2; ctx.fill();
+    tx('B',cx,by+2,14,'#fff6ec','center',true);
+    // 标注
+    if (S.cut){
+      ar(cx+60,ay,cx+60,ay+70,'#b65a30',2.6,'aA');
+      ar(cx+80,by,cx+80,by,'#7c8a53',2.6,'aB=0');
+    }
+    tx('剪断瞬间：弹簧的弹力保持不变，绳的拉力立即消失',450,70,13,'#5b5246','center',true);
+  }
+},
+
+/* ===== 25 连接体：整体法与隔离法 ===== */
+{
+  grp:'第4章 运动和力的关系', name:'连接体', title:'并排连接体：整体法与隔离法',
+  form:'a = F/(m₁+m₂)　　N = m₂F/(m₁+m₂)', tip:'求整体加速度用整体法（内力不考虑），求两物体间的相互作用力必须隔离其中一个物体。',
+  params:[{k:'F',label:'水平推力 F',min:10,max:80,step:2,val:36,unit:'N'},
+          {k:'m1',label:'m₁',min:1,max:6,step:0.5,val:2,unit:'kg'},
+          {k:'m2',label:'m₂',min:1,max:6,step:0.5,val:4,unit:'kg'}],
+  reset:function(S){ S.x=0; S.v=0; S.t=0; },
+  step:function(S,P,dt){
+    var a=P.F/(P.m1+P.m2);
+    S.a=a; S.v+=a*dt; S.x+=S.v*dt; S.t+=dt;
+    if (S.x>4.4){ S.x=0; S.v=0; S.t=0; }
+  },
+  read:function(S,P){
+    var a=P.F/(P.m1+P.m2);
+    return [['整体加速度 a',a.toFixed(2)+' m/s²'],['m₁ 对 m₂ 的作用力',(P.m2*a).toFixed(1)+' N'],
+            ['m₂ 对 m₁ 的作用力',(P.m2*a).toFixed(1)+' N'],['推力 F',P.F+' N']];
+  },
+  draw:function(S,P){
+    var py=430, scl=95;
+    grd(py,30,870);
+    var x1=140+S.x*scl, x2=x1+120+60;
+    rr(x1-60,py-70,120,70,6,'#f0dfc6','#c9a878',1.5);
+    tx('m₁ '+P.m1+'kg',x1,py-38,12,'#7a6548','center');
+    rr(x2-60,py-70,120,70,6,'#e7dcc6','#c9a878',1.5);
+    tx('m₂ '+P.m2+'kg',x2,py-38,12,'#7a6548','center');
+    ar(x1-64,py-35,x1-64-Math.min(120,P.F*1.4),py-35,'#7c8a53',3,'F');
+    var N=P.m2*P.F/(P.m1+P.m2);
+    ar(x1+62,py-24,x1+62+Math.min(80,N*2.2),py-24,'#b65a30',2.6,'N');
+    ar(x2-62,py-52,x2-62-Math.min(80,N*2.2),py-52,'#b65a30',2.6,'N′');
+    tx('m₁、m₂ 一起加速，二者之间的作用力是内力',450,150,14,'#5b5246','center',true);
+  }
+},
+
+/* ===== 26 加速车厢中的小球 ===== */
+{
+  grp:'第4章 运动和力的关系', name:'加速车厢中的小球', title:'车厢加速时悬挂小球的偏角',
+  form:'tanθ = a/g　　T = m√(g²+a²)', tip:'小球相对车厢静止时，绳的拉力和重力的合力提供加速度，偏角由加速度决定，与质量无关。',
+  params:[{k:'a',label:'车厢加速度 a',min:0,max:10,step:0.5,val:4,unit:'m/s²'},
+          {k:'m',label:'小球质量 m',min:0.5,max:3,step:0.5,val:1,unit:'kg'}],
+  reset:function(S){ S.t=0; S.th=0; },
+  step:function(S,P,dt){
+    S.t+=dt;
+    S.th += (Math.atan(P.a/9.8)-S.th)*Math.min(1,dt*4);
+  },
+  read:function(S,P){
+    var th=Math.atan(P.a/9.8);
+    return [['偏角 θ',(th*180/Math.PI).toFixed(1)+'°'],['绳的拉力 T',(P.m*Math.sqrt(9.8*9.8+P.a*P.a)).toFixed(1)+' N'],
+            ['加速度 a',P.a.toFixed(1)+' m/s²']];
+  },
+  draw:function(S,P){
+    var cx=450, cy=380, w=340, h=230;
+    // 车厢
+    rr(cx-w/2,cy-h,w,h,14,'rgba(255,253,248,.75)','#c9a878',2);
+    rr(cx-w/2+18,cy-64,90,50,6,'#e7dcc6','#d3c1a3',1.2);
+    tx('车厢',cx-w/2+63,cy-36,12,'#8c8275','center');
+    var th=S.th;
+    var L=140;
+    var bx=cx+Math.sin(th)*L, by=cy-h+Math.cos(th)*L+10;
+    ctx.strokeStyle='#b8734f'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(cx,cy-h+10); ctx.lineTo(bx,by); ctx.stroke();
+    var gr=ctx.createRadialGradient(bx-6,by-6,3,bx,by,22);
+    gr.addColorStop(0,'#dfa887'); gr.addColorStop(1,'#b3563a');
+    ctx.beginPath(); ctx.arc(bx,by,20,0,6.28); ctx.fillStyle=gr; ctx.fill();
+    // 力
+    var T=P.m*Math.sqrt(9.8*9.8+P.a*P.a), k=Math.min(1.6,110/T);
+    ar(bx,by,bx-Math.sin(th)*T*k,by-Math.cos(th)*T*k,'#7c8a53',2.6,'T');
+    ar(bx,by,bx,by+Math.min(90,P.m*9.8*2),'#8e7a60',2.6,'G');
+    ar(bx,by,bx+Math.min(90,P.m*P.a*3),by,'#b65a30',2.6,'ma');
+    // 车厢运动方向
+    ar(cx+w/2+20,cy-h/2-30,cx+w/2+90,cy-h/2-30,'#7c8a53',2.6,'a');
+    tx('θ = '+ (th*180/Math.PI).toFixed(0) +'°',bx+40,by-40,12,'#8c8275');
+    tx('车厢以 a 向右加速，小球相对车厢静止时绳向左偏',450,120,14,'#5b5246','center',true);
+  }
+},
+
+/* ===== 27 整体法：斜面体与地面 ===== */
+{
+  grp:'第4章 运动和力的关系', name:'斜面体与地面', title:'物块下滑时地面对斜面的摩擦力',
+  form:'f = m·a·cosθ', tip:'把物块与斜面看成整体：地面给斜面的摩擦力等于物块水平方向的 ma 分量，方向与物块水平加速度相同。',
+  params:[{k:'th',label:'倾角 θ',min:20,max:45,step:1,val:30,unit:'°'},
+          {k:'mu',label:'斜面与物块间 μ',min:0,max:0.6,step:0.05,val:0.2},
+          {k:'m',label:'物块质量 m',min:1,max:4,step:0.5,val:2,unit:'kg'}],
+  reset:function(S){ S.s=0; S.v=0; S.t=0; },
+  step:function(S,P,dt){
+    var th=P.th*Math.PI/180;
+    var a=9.8*(Math.sin(th)-P.mu*Math.cos(th));
+    if (a<=0){ S.v=0; S.a=0; return; }
+    S.a=a; S.v+=a*dt; S.s+=S.v*dt; S.t+=dt;
+    if (S.s>3.2){ S.s=0; S.v=0; }
+  },
+  read:function(S,P){
+    var th=P.th*Math.PI/180;
+    var a=Math.max(0,9.8*(Math.sin(th)-P.mu*Math.cos(th)));
+    return [['物块加速度',a.toFixed(1)+' m/s²'],['地面对斜面的摩擦力',(P.m*a*Math.cos(th)).toFixed(1)+' N'],
+            ['方向','水平向左'],['斜面是否静止','静止（靠摩擦力维持）']];
+  },
+  draw:function(S,P){
+    var th=P.th*Math.PI/180;
+    var ox=180, oy=470;
+    var hyp=Math.min(420, 300/Math.max(0.2,Math.sin(th)));
+    var L=hyp*Math.cos(th), H=hyp*Math.sin(th);
+    ctx.beginPath(); ctx.moveTo(ox,oy); ctx.lineTo(ox+L,oy); ctx.lineTo(ox+L,oy-H); ctx.closePath();
+    ctx.fillStyle='rgba(226,213,190,.75)'; ctx.fill();
+    ctx.strokeStyle='#c9a878'; ctx.lineWidth=2; ctx.stroke();
+    grd(oy,40,880);
+    // 物块
+    var t=0.1+Math.min(0.8,S.s/3.2);
+    var bx=ox+L-t*L, by=oy-H+t*H;
+    ctx.save(); ctx.translate(bx,by); ctx.rotate(-th);
+    rr(-32,-52,64,52,5,'#f0dfc6','#c9a878',1.5);
+    ctx.restore();
+    // 箭头
+    if (S.a>0) ar(bx,by-26,bx-Math.cos(th)*80,by-26+Math.sin(th)*80,'#b65a30',2.6,'a');
+    var f=P.m*S.a*Math.cos(th);
+    if (f>0.3) ar(ox+L-40,oy+34,ox+L-40-Math.min(140,f*5),oy+34,'#7c8a53',3,'f地');
+    tx('地面给斜面的摩擦力与物块水平加速度方向相同',450,110,13.5,'#5b5246','center',true);
+  }
+}
+];
+</script>
+<script>
+/* ================= 画布与工具 ================= */
+var cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+var stageEl=document.getElementById('stage');
+var LW=900, LH=560, scl=1, DPR=1;
+
+function rr(x,y,w,h,r,fill,stroke,sw){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
+  if (fill){ ctx.fillStyle=fill; ctx.fill(); }
+  if (stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=sw||1; ctx.stroke(); }
+}
+function tx(s,x,y,size,col,align,bold){
+  ctx.font=(bold?'600 ':'400 ')+(size||12)+'px -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+  ctx.fillStyle=col||'#5b5246'; ctx.textAlign=align||'left'; ctx.textBaseline='middle';
+  ctx.fillText(s,x,y);
+  ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+}
+function ar(x1,y1,x2,y2,col,w,label){
+  var dx=x2-x1, dy=y2-y1, L=Math.hypot(dx,dy);
+  if (L<3) return;
+  var ux=dx/L, uy=dy/L;
+  ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=w||2.5; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2-ux*9,y2-uy*9); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-ux*12-uy*5.5, y2-uy*12+ux*5.5);
+  ctx.lineTo(x2-ux*12+uy*5.5, y2-uy*12-ux*5.5);
+  ctx.closePath(); ctx.fill();
+  if (label){
+    tx(label, x2+ux*16, y2+uy*16, 12, col, 'center', true);
+  }
+}
+function grd(y,x1,x2){
+  ctx.strokeStyle='#cbbfa8'; ctx.lineWidth=1.6;
+  ctx.beginPath(); ctx.moveTo(x1,y); ctx.lineTo(x2,y); ctx.stroke();
+  ctx.strokeStyle='rgba(203,191,168,.6)'; ctx.lineWidth=1;
+  for (var x=x1;x<x2;x+=12){ ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-10,y+12); ctx.stroke(); }
+}
+function plt(x,y,w,h,xr,yr,xl,yl){
+  rr(x,y,w,h,10,'rgba(255,253,248,.78)','rgba(222,213,198,.9)',1);
+  var ix=x+18, iy=y+28, iw=w-34, ih=h-52;
+  var mk=function(vx,vy){
+    return [ix + (vx-xr[0])/(xr[1]-xr[0])*iw, iy+ih - (vy-yr[0])/(yr[1]-yr[0])*ih];
+  };
+  ctx.strokeStyle='rgba(222,213,198,.55)'; ctx.lineWidth=1;
+  for (var i=1;i<4;i++){
+    var yy=iy+ih*i/4;
+    ctx.beginPath(); ctx.moveTo(ix,yy); ctx.lineTo(ix+iw,yy); ctx.stroke();
+    var xx=ix+iw*i/4;
+    ctx.beginPath(); ctx.moveTo(xx,iy); ctx.lineTo(xx,iy+ih); ctx.stroke();
+  }
+  var p0=mk(xr[0],Math.max(yr[0],0));
+  ctx.strokeStyle='#cbbfa8'; ctx.lineWidth=1.4;
+  ctx.beginPath(); ctx.moveTo(ix, p0[1]); ctx.lineTo(ix+iw, p0[1]); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ix, iy+ih); ctx.stroke();
+  tx(xl, ix+iw, iy+ih+16, 11, '#a89a84', 'right');
+  tx(yl, ix, iy-13, 11, '#a89a84', 'left');
+  return {x:ix,y:iy,w:iw,h:ih,mk:mk};
+}
+
+/* ================= 状态与界面 ================= */
+var cur=null, idx=0, S={}, P={}, running=true, tPrev=0, lastRO=0;
+var tabsEl=document.getElementById('tabs'), paramsEl=document.getElementById('params'),
+    readsEl=document.getElementById('reads'), noteEl=document.getElementById('note'),
+    nameEl=document.getElementById('sName'), formEl=document.getElementById('sForm');
+
+function resize(){
+  var w=stageEl.clientWidth;
+  DPR=Math.min(2, window.devicePixelRatio||1);
+  var h=w*LH/LW;
+  cv.width=Math.round(w*DPR); cv.height=Math.round(h*DPR);
+  cv.style.height=h+'px';
+  scl=cv.width/LW;
+}
+function begin(){
+  ctx.setTransform(scl,0,0,scl,0,0);
+  ctx.clearRect(0,0,LW,LH);
+}
+
+var CHAP=['第1章 运动的描述','第2章 匀变速直线运动','第3章 相互作用——力','第4章 运动和力的关系'];
+DATA.sort(function(a,b){
+  var ia=CHAP.indexOf(a.grp), ib=CHAP.indexOf(b.grp);
+  return ia-ib;
+});
+
+function buildTabs(){
+  var last='';
+  DATA.forEach(function(s,i){
+    if (s.grp!==last){
+      var g=document.createElement('div'); g.className='grp'; g.textContent=s.grp;
+      tabsEl.appendChild(g); last=s.grp;
+    }
+    var b=document.createElement('button');
+    b.className='tab';
+    b.innerHTML='<span class="idx">'+(i<9?'0':'')+(i+1)+'</span><span>'+s.name+'</span>';
+    b.onclick=function(){ if(idx!==i){ idx=i; loadSim(i); } };
+    tabsEl.appendChild(b);
+  });
+}
+
+function buildParams(){
+  paramsEl.innerHTML='';
+  P={};
+  cur.params.forEach(function(p){
+    if (p.type==='toggle'){
+      P[p.k]=p.val;
+      var row=document.createElement('div'); row.className='prow';
+      row.innerHTML='<span class="lb">'+p.label+'</span>';
+      var b=document.createElement('button');
+      b.className='tg'+(p.val?' on':'');
+      b.textContent=p.val?p.on:p.off;
+      b.onclick=function(){
+        P[p.k]=P[p.k]?0:1;
+        b.className='tg'+(P[p.k]?' on':'');
+        b.textContent=P[p.k]?p.on:p.off;
+        cur.reset(S,P); reflect();
+      };
+      row.appendChild(b);
+      paramsEl.appendChild(row);
+    } else {
+      P[p.k]=p.val;
+      var row2=document.createElement('div'); row2.className='prow';
+      var lb=document.createElement('span'); lb.className='lb'; lb.textContent=p.label;
+      var inp=document.createElement('input');
+      inp.type='range'; inp.min=p.min; inp.max=p.max; inp.step=p.step; inp.value=p.val;
+      var out=document.createElement('output');
+      var unit=p.unit||'';
+      var show=function(){ out.textContent=p.val+unit; };
+      show();
+      p._out=out;
+      inp.oninput=function(){
+        P[p.k]=parseFloat(inp.value);
+        out.textContent=P[p.k]+unit;
+        inp.style.setProperty('--p',((P[p.k]-p.min)/(p.max-p.min)*100)+'%');
+        cur.reset(S,P); reflect();
+      };
+      inp.style.setProperty('--p',((p.val-p.min)/(p.max-p.min)*100)+'%');
+      row2.appendChild(lb); row2.appendChild(inp); row2.appendChild(out);
+      paramsEl.appendChild(row2);
+    }
+  });
+}
+
+function reflect(){
+  readsEl.innerHTML='';
+  var r=cur.read(S,P)||[];
+  r.forEach(function(item){
+    var d=document.createElement('div'); d.className='rd';
+    d.innerHTML='<span>'+item[0]+'</span><b>'+item[1]+'</b>';
+    readsEl.appendChild(d);
+  });
+}
+
+function loadSim(i){
+  cur=DATA[i];
+  var all=tabsEl.querySelectorAll('.tab');
+  for (var k=0;k<all.length;k++) all[k].classList.toggle('on', k===i);
+  var on=all[i], side=document.querySelector('.side');
+  if (on && side){
+    if (window.innerWidth>900) side.scrollTo({top:Math.max(0,on.offsetTop-side.clientHeight/2+on.offsetHeight/2),behavior:'smooth'});
+    else { var tb=document.querySelector('.tabs'); if (tb) tb.scrollTo({left:Math.max(0,on.offsetLeft-tb.clientWidth/2+on.offsetWidth/2),behavior:'smooth'}); }
+  }
+  nameEl.textContent=cur.title;
+  formEl.textContent=cur.form;
+  noteEl.innerHTML='<em>结论</em>'+cur.tip + (window.innerWidth<620?'<div style="margin-top:6px;color:#a89a84;font-size:11.5px">提示：横屏观看，画面与文字会更大</div>':'');
+  S={};
+  buildParams();
+  cur.reset(S,P);
+  reflect();
+  resize();
+  running=true;
+  var pb=document.getElementById('btnPlay');
+  pb.classList.remove('off'); pb.innerHTML='<span class="dot"></span>暂停';
+}
+
+document.getElementById('btnPlay').onclick=function(){
+  running=!running;
+  this.classList.toggle('off',!running);
+  this.innerHTML='<span class="dot"></span>'+(running?'暂停':'播放');
+};
+document.getElementById('btnReset').onclick=function(){
+  cur.reset(S,P); reflect();
+};
+
+function frame(ts){
+  var dt = tPrev ? Math.min(0.033,(ts-tPrev)/1000) : 0.016;
+  tPrev=ts;
+  if (running){ try{ cur.step(S,P,dt); }catch(e){} }
+  begin();
+  try{ cur.draw(S,P); }catch(e){ console.log(e); }
+  if (ts-lastRO>120){ lastRO=ts; reflect(); }
+  requestAnimationFrame(frame);
+}
+
+buildTabs();
+resize();
+var mh=(location.hash||'').match(/s=(\d+)/);
+if (mh){ var n0=parseInt(mh[1],10)-1; if (n0>=0 && n0<DATA.length) idx=n0; }
+loadSim(idx);
+window.addEventListener('resize', function(){ resize(); begin(); cur.draw(S,P); });
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f0e6">
+<title>工业流程可视化示意图</title>
+<style>
+:root{
+  --paper:#f5f0e6;--card:#fffdf8;--ink:#221f1b;--ink-2:#5b5246;--muted:#8c8275;--faint:#a89a84;
+  --line:#ded5c6;--line-2:#eae2d4;--accent:#b65a30;--accent-soft:#f7e7db;--olive:#7c8a53;
+  --ease:cubic-bezier(.22,.72,.24,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;color:var(--ink);
+  background:radial-gradient(120% 90% at 50% -14%, #fdfaf4 0%, #f5f0e6 52%, #eee6d6 100%);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;font-size:15px;line-height:1.55;overflow-x:hidden;
+}
+::selection{background:var(--accent-soft);color:var(--ink)}
+.blob,.grain{position:fixed;pointer-events:none;z-index:0}
+.blob{border-radius:50%;filter:blur(74px);opacity:.6}
+.b1{width:560px;height:560px;top:-200px;left:-170px;background:#f2dcc6;animation:drift1 27s ease-in-out infinite alternate}
+.b2{width:500px;height:500px;bottom:-220px;right:-160px;background:#e5e3c8;animation:drift2 35s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate(70px,50px) scale(1.1)}}
+@keyframes drift2{to{transform:translate(-60px,-40px) scale(1.08)}}
+.grain{inset:0;background-image:radial-gradient(circle at 1px 1px, rgba(120,100,70,.05) 1px, transparent 0);background-size:20px 20px}
+.page{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:46px 30px 72px}
+.hero{animation:up .8s var(--ease) both}
+h1{margin:0;font-size:27px;font-weight:600;letter-spacing:.12em;line-height:1.3}
+.sub{margin:10px 0 0;font-size:13px;color:var(--muted);letter-spacing:.09em}
+.rule{height:1px;margin-top:22px;background:linear-gradient(to right,var(--accent),var(--line-2) 42%,rgba(234,226,212,0) 94%);transform-origin:left;animation:draw 1.2s .15s var(--ease) both}
+@keyframes draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.layout{display:grid;grid-template-columns:186px minmax(0,1fr);gap:34px;margin-top:28px}
+.side{position:sticky;top:22px;align-self:start;max-height:calc(100vh - 44px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d8cdb9 transparent;padding-right:2px}
+.side::-webkit-scrollbar{width:4px}
+.side::-webkit-scrollbar-thumb{background:#d8cdb9;border-radius:4px}
+.grp{font-size:10.5px;letter-spacing:.28em;color:var(--faint);padding:15px 11px 6px;white-space:nowrap}
+.grp:first-child{padding-top:0}
+.tabs{position:relative;display:flex;flex-direction:column;gap:2px}
+.tab{display:flex;align-items:baseline;gap:9px;padding:8px 11px;border:0;border-radius:9px;background:transparent;
+  font:inherit;font-size:13px;letter-spacing:.03em;color:var(--muted);text-align:left;cursor:pointer;
+  transition:color .22s,background .22s,box-shadow .22s}
+.tab .idx{font-size:10.5px;font-variant-numeric:tabular-nums;opacity:.55}
+.tab:hover{color:var(--ink);background:#efe8da}
+.tab.on{color:var(--ink);background:var(--card);box-shadow:0 1px 2px rgba(70,52,32,.06),inset 2px 0 0 var(--accent)}
+.tab.on .idx{opacity:1;color:var(--accent)}
+.stagewrap{position:relative;min-width:0}
+.scene{position:relative;border-radius:16px;overflow:hidden;
+  background:radial-gradient(120% 120% at 30% 0%, #fffdf7 0%, #f7f1e6 46%, #efe6d6 100%);
+  border:1px solid var(--line);box-shadow:0 18px 44px -28px rgba(90,66,40,.5),inset 0 1px 0 #fff;
+  height:min(68vh,660px);min-height:420px;touch-action:pan-y}
+canvas{display:block;width:100%;height:100%;cursor:grab}
+canvas.drag{cursor:grabbing}
+.ctrls{position:absolute;top:12px;right:12px;display:flex;gap:7px;z-index:3}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid rgba(222,213,198,.9);
+  background:rgba(255,253,248,.86);backdrop-filter:blur(8px);color:var(--muted);font:inherit;font-size:12px;
+  letter-spacing:.06em;cursor:pointer;transition:.2s;white-space:nowrap}
+.pill:hover{color:var(--ink);border-color:var(--faint)}
+.pill .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pl 1.9s ease-in-out infinite}
+.pill.off .dot{background:var(--muted);animation:none}
+@keyframes pl{0%,100%{opacity:.3;transform:scale(.75)}50%{opacity:1;transform:scale(1.15)}}
+.sname{position:absolute;left:16px;top:14px;z-index:3;pointer-events:none}
+.sname b{display:block;font-size:16px;font-weight:600;letter-spacing:.05em}
+.sname span{font-size:11px;letter-spacing:.14em;color:var(--faint)}
+.info{position:absolute;left:14px;bottom:14px;max-width:min(560px, calc(100% - 28px));z-index:3;pointer-events:none;
+  background:rgba(255,253,248,.88);backdrop-filter:blur(10px);border:1px solid rgba(222,213,198,.85);
+  border-radius:12px;padding:11px 14px;box-shadow:0 8px 24px -18px rgba(90,66,40,.7)}
+.info .l1{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.info .no{font-size:11px;letter-spacing:.1em;color:var(--accent);font-variant-numeric:tabular-nums}
+.info .op{font-size:14px;font-weight:600;letter-spacing:.03em}
+.info .sb{font-size:12px;color:var(--muted)}
+.info .eq{margin-top:4px;font-size:12.5px;color:var(--ink-2);font-family:ui-monospace,"SFMono-Regular",Consolas,"PingFang SC",monospace}
+.info .nt{margin-top:3px;font-size:12px;color:var(--muted)}
+.hint{position:absolute;right:14px;bottom:14px;z-index:2;font-size:11px;letter-spacing:.1em;color:var(--faint);
+  pointer-events:none;opacity:.9}
+.dash{display:flex;gap:4px;margin-top:12px;max-width:560px}
+.dash i{flex:1;height:2px;border-radius:2px;background:rgba(190,175,152,.35);overflow:hidden;position:relative}
+.dash i b{position:absolute;inset:0;width:0;background:var(--accent);border-radius:2px}
+.dash i.done b{width:100%;opacity:.35}
+.dash i.cur b{opacity:1;transition:width .12s linear}
+.foot{margin-top:22px;font-size:11.5px;color:var(--faint);letter-spacing:.1em}
+@media (max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:0}
+  .side{position:sticky;top:0;z-index:30;margin:0 -18px 14px;padding:10px 18px;max-height:none;overflow:visible;
+    background:rgba(246,241,232,.84);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(222,213,198,.75)}
+  .tabs{flex-direction:row;overflow-x:auto;gap:6px;scrollbar-width:none;padding-bottom:2px}
+  .tabs::-webkit-scrollbar{display:none}
+  .grp{padding:2px 8px 2px 2px;display:flex;align-items:center;letter-spacing:.18em;font-size:10px}
+  .grp::after{content:"";width:1px;height:12px;margin-left:8px;background:var(--line)}
+  .tab{white-space:nowrap;padding:8px 12px;border-radius:999px;border:1px solid transparent}
+  .tab.on{background:var(--card);border-color:var(--line);box-shadow:0 1px 3px rgba(70,52,32,.06)}
+}
+@media (max-width:620px){
+  .page{padding:30px 16px 56px}
+  h1{font-size:20px;letter-spacing:.08em}
+  .sub{font-size:11.5px}
+  .rule{margin-top:16px}
+  .layout{margin-top:18px}
+  .side{margin:0 -16px 12px;padding:9px 16px}
+  .scene{height:min(62vh,520px);min-height:360px;border-radius:14px}
+  .sname{left:12px;top:11px}
+  .sname b{font-size:14px}
+  .ctrls{top:10px;right:10px;gap:6px}
+  .pill{padding:5px 10px;font-size:11px}
+  .pill{padding:5px 9px;font-size:10.5px;letter-spacing:0}
+  .info{left:10px;right:10px;bottom:10px;padding:9px 11px}
+  .info .op{font-size:13px}
+  .info .eq{font-size:11.5px}
+  .hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .blob,.rule,.hero{animation:none!important}
+}
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="grain"></div>
+<div class="page">
+  <div class="hero">
+    <h1>工业流程可视化示意图</h1>
+    <p class="sub">厂区立体流程 · 拖动旋转视角</p>
+    <div class="rule"></div>
+  </div>
+  <div class="layout">
+    <aside class="side"><div class="tabs" id="tabs"></div></aside>
+    <div class="stagewrap">
+      <div class="scene" id="scene">
+        <canvas id="cv"></canvas>
+        <div class="sname"><b id="pname">海水提镁</b><span id="ppos">01 / 18</span></div>
+        <div class="ctrls">
+          <button class="pill" id="btnPlay"><span class="dot"></span><span class="lbl">暂停</span></button>
+          <button class="pill" id="btnSpin"><span class="dot"></span><span class="lbl">自动旋转</span></button>
+          <button class="pill" id="btnReset"><span class="lbl">重置视角</span></button>
+        </div>
+        <div class="info" id="info"></div>
+        <div class="hint">拖动旋转 · 滚轮缩放</div>
+      </div>
+      <div class="dash" id="dash"></div>
+      <div class="foot" id="foot"></div>
+    </div>
+  </div>
+</div>
+<script>
+var DATA = [
+  {grp:'海洋资源', name:'海水提镁', to:'金属镁 Mg', stages:[
+    {op:'沉镁', sub:'加入石灰乳 Ca(OH)₂', eq:'MgCl₂ + Ca(OH)₂ → Mg(OH)₂↓ + CaCl₂', note:'使 Mg²⁺ 以沉淀形式富集'},
+    {op:'过滤洗涤', sub:'分离 Mg(OH)₂ 沉淀', note:'洗去附着的可溶性杂质'},
+    {op:'酸化', sub:'加入盐酸', eq:'Mg(OH)₂ + 2HCl → MgCl₂ + 2H₂O'},
+    {op:'浓缩结晶', sub:'蒸发浓缩、冷却', note:'得到 MgCl₂·6H₂O 晶体'},
+    {op:'脱水', sub:'在 HCl 气流中加热', eq:'MgCl₂·6H₂O → MgCl₂ + 6H₂O', note:'抑制 Mg²⁺ 水解'},
+    {op:'电解', sub:'电解熔融 MgCl₂', eq:'MgCl₂ → Mg + Cl₂↑', note:'阴极析出镁，阳极放出氯气'}
+  ]},
+  {grp:'海洋资源', name:'海水提溴', to:'液溴 Br₂', stages:[
+    {op:'氯化氧化', sub:'通入 Cl₂，控制酸性', eq:'2Br⁻ + Cl₂ → Br₂ + 2Cl⁻'},
+    {op:'空气吹出', sub:'通入热空气', note:'低浓度溴随气流逸出'},
+    {op:'吸收富集', sub:'用 SO₂ 水溶液吸收', eq:'Br₂ + SO₂ + 2H₂O → 2HBr + H₂SO₄'},
+    {op:'二次氯化', sub:'再次通入 Cl₂', eq:'2HBr + Cl₂ → Br₂ + 2HCl'},
+    {op:'蒸馏冷凝', sub:'加热蒸出溴蒸气', note:'冷凝后得到深红棕色液溴'}
+  ]},
+  {grp:'海洋资源', name:'海带提碘', to:'碘 I₂', stages:[
+    {op:'灼烧', sub:'海带灰化', note:'碘以 I⁻ 形式富集于灰中'},
+    {op:'浸取', sub:'加水浸泡、搅拌', note:'I⁻ 溶于水'},
+    {op:'过滤', sub:'除去不溶性杂质', note:'得含 I⁻ 的澄清溶液'},
+    {op:'氧化', sub:'通入 Cl₂ 或加入 H₂O₂', eq:'Cl₂ + 2I⁻ → I₂ + 2Cl⁻'},
+    {op:'萃取分液', sub:'用 CCl₄ 萃取', note:'下层呈紫红色'},
+    {op:'蒸馏', sub:'分离碘与有机溶剂', note:'得到紫黑色碘晶体'}
+  ]},
+  {grp:'海洋资源', name:'氯碱工业', to:'烧碱 · 氯气 · 氢气', stages:[
+    {op:'精制', sub:'除去 Ca²⁺、Mg²⁺、SO₄²⁻', note:'防止杂质生成沉淀或放电'},
+    {op:'电解', sub:'阳离子交换膜电解槽', eq:'2NaCl + 2H₂O → 2NaOH + H₂↑ + Cl₂↑', note:'阳极：2Cl⁻ − 2e⁻ → Cl₂↑　｜　阴极：2H₂O + 2e⁻ → H₂↑ + 2OH⁻'},
+    {op:'产物分离', sub:'阳极室 Cl₂，阴极室 H₂ 与 NaOH', note:'交换膜阻止 Cl⁻ 与 OH⁻ 混合'},
+    {op:'再加工', sub:'合成盐酸、次氯酸钠', eq:'Cl₂ + H₂ → 2HCl　｜　Cl₂ + 2NaOH → NaClO + NaCl + H₂O'}
+  ]},
+  {grp:'金属冶炼', name:'高炉炼铁', to:'生铁', stages:[
+    {op:'燃烧供热', sub:'焦炭与热空气反应', eq:'C + O₂ → CO₂', note:'放出热量，维持炉内高温'},
+    {op:'制还原气', sub:'CO₂ 通过灼热焦炭层', eq:'CO₂ + C → 2CO'},
+    {op:'还原', sub:'CO 还原铁矿石', eq:'Fe₂O₃ + 3CO → 2Fe + 3CO₂', note:'铁水沉于炉底'},
+    {op:'造渣除杂', sub:'石灰石分解并造渣', eq:'CaCO₃ → CaO + CO₂↑　｜　CaO + SiO₂ → CaSiO₃'},
+    {op:'出铁', sub:'铁水与炉渣分层排出', note:'得到含碳量较高的生铁'}
+  ]},
+  {grp:'金属冶炼', name:'电解法炼铝', to:'金属铝 Al', stages:[
+    {op:'碱溶', sub:'加入 NaOH 溶液', eq:'Al₂O₃ + 2NaOH → 2NaAlO₂ + H₂O', note:'Al₂O₃ 为两性氧化物'},
+    {op:'过滤', sub:'除去 Fe₂O₃ 等不溶杂质', note:'得到偏铝酸钠溶液'},
+    {op:'酸化沉铝', sub:'通入过量 CO₂', eq:'NaAlO₂ + CO₂ + 2H₂O → Al(OH)₃↓ + NaHCO₃'},
+    {op:'灼烧', sub:'高温分解 Al(OH)₃', eq:'2Al(OH)₃ → Al₂O₃ + 3H₂O'},
+    {op:'电解', sub:'冰晶石助熔，电解熔融 Al₂O₃', eq:'2Al₂O₃ → 4Al + 3O₂↑', note:'需消耗大量电能'}
+  ]},
+  {grp:'金属冶炼', name:'电解熔融氯化钠制钠', to:'金属钠 Na', stages:[
+    {op:'精制除水', sub:'粗盐除杂并充分干燥', note:'水分会腐蚀电极并引发副反应'},
+    {op:'配料', sub:'加入 CaCl₂ 作助熔剂', note:'降低熔点，减少电能消耗'},
+    {op:'电解', sub:'电解熔融 NaCl（约 600 ℃）', eq:'2NaCl → 2Na + Cl₂↑', note:'阴极得金属钠，阳极得氯气'},
+    {op:'收集保存', sub:'液态钠冷却后浸没于煤油', note:'钠极易与水、氧气反应'}
+  ]},
+  {grp:'金属冶炼', name:'铜的冶炼', to:'精铜 Cu', stages:[
+    {op:'富集', sub:'矿石破碎后浮选', note:'提高铜的含量'},
+    {op:'焙烧', sub:'通入空气高温煅烧', eq:'2Cu₂S + 3O₂ → 2Cu₂O + 2SO₂↑'},
+    {op:'吹炼', sub:'高温下 Cu₂S 与 Cu₂O 反应', eq:'2Cu₂O + Cu₂S → 6Cu + SO₂↑', note:'得到含金银杂质的粗铜'},
+    {op:'电解精炼', sub:'粗铜作阳极，纯铜作阴极', eq:'阳极：Cu − 2e⁻ → Cu²⁺　｜　阴极：Cu²⁺ + 2e⁻ → Cu'},
+    {op:'湿法炼铜', sub:'稀硫酸浸取，再加铁置换', eq:'CuO + H₂SO₄ → CuSO₄ + H₂O　｜　Fe + CuSO₄ → FeSO₄ + Cu', note:'适用于低品位铜矿'}
+  ]},
+  {grp:'金属冶炼', name:'硅的提纯', to:'高纯硅 Si', stages:[
+    {op:'还原', sub:'高温下用焦炭还原', eq:'SiO₂ + 2C → Si（粗） + 2CO↑'},
+    {op:'氯化', sub:'300 ℃ 下与 HCl 反应', eq:'Si + 3HCl → SiHCl₃ + H₂'},
+    {op:'蒸馏提纯', sub:'分馏分离 SiHCl₃', note:'除去杂质氯化物'},
+    {op:'还原', sub:'1100 ℃ 下用 H₂ 还原', eq:'SiHCl₃ + H₂ → Si（纯） + 3HCl'}
+  ]},
+  {grp:'化工生产', name:'接触法制硫酸', to:'浓硫酸 H₂SO₄', stages:[
+    {op:'沸腾炉煅烧', sub:'通入足量空气，高温', eq:'4FeS₂ + 11O₂ → 2Fe₂O₃ + 8SO₂'},
+    {op:'净化', sub:'除尘、洗涤、干燥', note:'防止催化剂中毒'},
+    {op:'接触氧化', sub:'V₂O₅ 催化，400~500 ℃', eq:'2SO₂ + O₂ ⇌ 2SO₃', note:'可逆反应，需控制适宜条件'},
+    {op:'吸收', sub:'用 98.3% 浓硫酸吸收 SO₃', eq:'SO₃ + H₂O → H₂SO₄', note:'用水吸收会形成酸雾'},
+    {op:'尾气处理', sub:'氨水吸收残余 SO₂', eq:'SO₂ + 2NH₃ + H₂O → (NH₄)₂SO₃'}
+  ]},
+  {grp:'化工生产', name:'氨氧化法制硝酸', to:'硝酸 HNO₃', stages:[
+    {op:'催化氧化', sub:'铂铑合金网催化', eq:'4NH₃ + 5O₂ → 4NO + 6H₂O'},
+    {op:'氧化', sub:'NO 与氧气常温反应', eq:'2NO + O₂ → 2NO₂'},
+    {op:'水吸收', sub:'NO₂ 被水吸收', eq:'3NO₂ + H₂O → 2HNO₃ + NO', note:'得到约 50%~60% 的硝酸'},
+    {op:'循环', sub:'NO 返回氧化塔重复利用', note:'提高原料利用率'},
+    {op:'尾气处理', sub:'碱液吸收残余氮氧化物', eq:'NO₂ + NO + 2NaOH → 2NaNO₂ + H₂O'}
+  ]},
+  {grp:'化工生产', name:'合成氨', to:'氨 NH₃', stages:[
+    {op:'制原料气', sub:'天然气与水蒸气转化', eq:'CH₄ + H₂O → CO + 3H₂'},
+    {op:'变换', sub:'CO 与水蒸气反应', eq:'CO + H₂O → CO₂ + H₂'},
+    {op:'净化', sub:'除去 CO₂ 与含硫杂质', note:'防止催化剂中毒'},
+    {op:'压缩', sub:'加压至 10~30 MPa', note:'增大压强有利于平衡正向移动'},
+    {op:'合成', sub:'铁触媒催化，约 500 ℃', eq:'N₂ + 3H₂ ⇌ 2NH₃', note:'未反应的原料气循环使用'}
+  ]},
+  {grp:'化工生产', name:'侯氏制碱法', to:'纯碱 Na₂CO₃', stages:[
+    {op:'饱和盐水', sub:'精制饱和 NaCl 溶液', note:'除去 Ca²⁺、Mg²⁺ 等杂质'},
+    {op:'通氨', sub:'先通入 NH₃ 使溶液呈碱性', eq:'NH₃ + H₂O + CO₂ → NH₄HCO₃', note:'增大 CO₂ 的溶解度'},
+    {op:'通二氧化碳', sub:'再通入 CO₂，析出晶体', eq:'NaCl + NH₃ + CO₂ + H₂O → NaHCO₃↓ + NH₄Cl'},
+    {op:'过滤煅烧', sub:'加热分解 NaHCO₃', eq:'2NaHCO₃ → Na₂CO₃ + H₂O + CO₂↑'},
+    {op:'循环利用', sub:'CO₂ 循环，母液析出 NH₄Cl', note:'NH₄Cl 可作氮肥'}
+  ]},
+  {grp:'化工生产', name:'漂白粉与漂白液', to:'漂白粉 / 漂白液', stages:[
+    {op:'制石灰乳', sub:'生石灰与水反应', eq:'CaO + H₂O → Ca(OH)₂', note:'放出大量热'},
+    {op:'氯化', sub:'将氯气通入石灰乳', eq:'2Cl₂ + 2Ca(OH)₂ → Ca(ClO)₂ + CaCl₂ + 2H₂O', note:'有效成分为 Ca(ClO)₂'},
+    {op:'制漂白液', sub:'氯气与氢氧化钠溶液反应', eq:'Cl₂ + 2NaOH → NaClO + NaCl + H₂O'},
+    {op:'使用原理', sub:'与 CO₂、水反应生成 HClO', eq:'Ca(ClO)₂ + CO₂ + H₂O → CaCO₃↓ + 2HClO', note:'HClO 具有强氧化性'}
+  ]},
+  {grp:'化石燃料与有机化工', name:'石油分馏与裂化', to:'汽油 · 乙烯 · 丙烯', stages:[
+    {op:'脱盐脱水', sub:'除去无机盐与水分', note:'防止设备腐蚀与催化剂中毒'},
+    {op:'常压分馏', sub:'按沸点不同分离', note:'得到石油气、汽油、煤油、柴油、重油'},
+    {op:'减压分馏', sub:'重油在减压下继续分馏', note:'降低沸点，避免高温分解'},
+    {op:'裂化裂解', sub:'高温、催化剂使长链断裂', eq:'C₁₆H₃₄ → C₈H₁₈ + C₈H₁₆', note:'裂解主要得到乙烯、丙烯'}
+  ]},
+  {grp:'化石燃料与有机化工', name:'煤的干馏', to:'焦炭 · 煤焦油 · 焦炉气', stages:[
+    {op:'洗选粉碎', sub:'除去矸石等杂质', note:'增大受热面积'},
+    {op:'隔绝空气加强热', sub:'干馏炉中约 1000 ℃', note:'属于化学变化'},
+    {op:'产物分离', sub:'焦炉气、煤焦油、焦炭分别收集', note:'煤焦油分馏可得苯、甲苯、酚等'},
+    {op:'综合利用', sub:'焦炭用于冶金，焦炉气作燃料', note:'分馏是物理变化，干馏是化学变化'}
+  ]},
+  {grp:'化石燃料与有机化工', name:'工业制乙醇', to:'乙醇 C₂H₅OH', stages:[
+    {op:'获得原料', sub:'石油裂解得到乙烯', note:'或由淀粉发酵制取'},
+    {op:'乙烯水化', sub:'磷酸催化，加热加压', eq:'CH₂=CH₂ + H₂O → C₂H₅OH'},
+    {op:'发酵法', sub:'淀粉水解后用酶发酵', eq:'C₆H₁₂O₆ → 2C₂H₅OH + 2CO₂↑', note:'主要用于酿酒与燃料乙醇'},
+    {op:'精馏', sub:'分离提纯乙醇', note:'得到 95% 乙醇'}
+  ]},
+  {grp:'化石燃料与有机化工', name:'工业制乙酸', to:'乙酸 CH₃COOH', stages:[
+    {op:'氧化', sub:'乙烯与氧气在催化剂作用下', eq:'2CH₂=CH₂ + O₂ → 2CH₃CHO'},
+    {op:'再氧化', sub:'乙醛继续被氧气氧化', eq:'2CH₃CHO + O₂ → 2CH₃COOH', note:'锰或钴的化合物作催化剂'},
+    {op:'丁烷液相氧化', sub:'空气中钴盐催化', note:'由丁烷直接氧化得到乙酸'},
+    {op:'精馏', sub:'分离乙酸与水', note:'得到冰醋酸'}
+  ]}
+];
+
+/* ---------- 基础 ---------- */
+var cv = document.getElementById('cv');
+var ctx = cv.getContext('2d');
+var sceneEl = document.getElementById('scene');
+var W = 0, H = 0, DPR = 1;
+
+var ACCENT = [182,90,48];
+var PAL = {
+  body:[240,232,219], body2:[228,216,199], roof:[214,199,180],
+  metal:[206,192,175], dark:[120,108,94], olive:[150,160,118], accent:[206,138,102],
+  ground:[226,214,196]
+};
+
+var st = {i:0, step:0, flow:0, playing:true, spin:true, yaw:-0.66, pitch:0.58, zoom:1,
+          drag:false, lx:0, ly:0, idle:0, items:[], faces:[], R:12, dist:34, last:0};
+
+/* ---------- 几何 ---------- */
+function quad(faces, a, b, c, d, col, idx){ faces.push({p:[a,b,c,d], c:col, i:idx}); }
+function tri(faces, a, b, c, col, idx){ faces.push({p:[a,b,c], c:col, i:idx}); }
+
+function box(faces, x, y, z, w, h, d, col, idx){
+  var x0=x-w/2, x1=x+w/2, y0=y, y1=y+h, z0=z-d/2, z1=z+d/2;
+  quad(faces,[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0], mix(col,[255,255,255],.18), idx);
+  quad(faces,[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1], col, idx);
+  quad(faces,[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[x1,y0,z0], col, idx);
+  quad(faces,[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0], col, idx);
+  quad(faces,[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1], col, idx);
+  return faces;
+}
+function gable(faces, x, y, z, w, h, d, col, idx){
+  var x0=x-w/2, x1=x+w/2, z0=z-d/2, z1=z+d/2;
+  quad(faces,[x0,y,z1],[x1,y,z1],[x1,y+h,z],[x0,y+h,z], col, idx);
+  quad(faces,[x1,y,z0],[x0,y,z0],[x0,y+h,z],[x1,y+h,z], mix(col,[0,0,0],.06), idx);
+  tri(faces,[x1,y,z1],[x1,y,z0],[x1,y+h,z], mix(col,[0,0,0],.1), idx);
+  tri(faces,[x0,y,z0],[x0,y,z1],[x0,y+h,z], col, idx);
+}
+function cyl(faces, x, y, z, r, h, seg, col, idx, topCol){
+  var i, a0, a1, p0, p1, q0, q1;
+  for (i=0;i<seg;i++){
+    a0 = i/seg*Math.PI*2; a1 = (i+1)/seg*Math.PI*2;
+    p0=[x+Math.cos(a0)*r, y, z+Math.sin(a0)*r]; p1=[x+Math.cos(a1)*r, y, z+Math.sin(a1)*r];
+    q0=[p0[0], y+h, p0[2]]; q1=[p1[0], y+h, p1[2]];
+    quad(faces, p0, p1, q1, q0, col, idx);
+  }
+  var top=[];
+  for (i=0;i<seg;i++){ a0=i/seg*Math.PI*2; top.push([x+Math.cos(a0)*r, y+h, z+Math.sin(a0)*r]); }
+  faces.push({p:top, c: topCol || mix(col,[255,255,255],.16), i:idx});
+}
+function dome(faces, x, y, z, r, h, seg, rings, col, idx){
+  var ri, i, a, rr, yy, p;
+  for (ri=0; ri<rings; ri++){
+    var t0=ri/rings, t1=(ri+1)/rings;
+    var r0=r*Math.cos(t0*Math.PI/2), r1=r*Math.cos(t1*Math.PI/2);
+    var y0=y+h*Math.sin(t0*Math.PI/2), y1=y+h*Math.sin(t1*Math.PI/2);
+    for (i=0;i<seg;i++){
+      var a0=i/seg*Math.PI*2, a1=(i+1)/seg*Math.PI*2;
+      var c0=[x+Math.cos(a0)*r0, y0, z+Math.sin(a0)*r0], c1=[x+Math.cos(a1)*r0, y0, z+Math.sin(a1)*r0];
+      var d0=[x+Math.cos(a0)*r1, y1, z+Math.sin(a0)*r1], d1=[x+Math.cos(a1)*r1, y1, z+Math.sin(a1)*r1];
+      if (r1 < 0.001){ tri(faces, c0, c1, d0, col, idx); }
+      else quad(faces, c0, c1, d1, d0, mix(col,[255,255,255], t1*.22), idx);
+    }
+  }
+}
+function ball(faces, x, y, z, r, seg, rings, col, idx){
+  for (var ri=0; ri<rings; ri++){
+    var t0=ri/rings*Math.PI, t1=(ri+1)/rings*Math.PI;
+    var y0=Math.cos(t0)*r, r0=Math.sin(t0)*r, y1=Math.cos(t1)*r, r1=Math.sin(t1)*r;
+    for (var i=0;i<seg;i++){
+      var a0=i/seg*Math.PI*2, a1=(i+1)/seg*Math.PI*2;
+      var c0=[x+Math.cos(a0)*r0, y+y0, z+Math.sin(a0)*r0], c1=[x+Math.cos(a1)*r0, y+y0, z+Math.sin(a1)*r0];
+      var d0=[x+Math.cos(a0)*r1, y+y1, z+Math.sin(a1)*r1], d1=[x+Math.cos(a1)*r1, y+y1, z+Math.sin(a1)*r1];
+      quad(faces, c0, c1, d1, d0, mix(col,[255,255,255], .3+(.35-ri*.05)), idx);
+    }
+  }
+}
+function mix(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; }
+
+/* ---------- 建筑 ---------- */
+function kindOf(op, i, n){
+  if (/煅烧|焙烧|灼烧|烧|窑|燃烧/.test(op)) return 'kiln';
+  if (/电解|精炼|电/.test(op)) return 'hall';
+  if (/蒸馏|精馏|分馏|分液|吸收|氧化|合成|催化|变换|水化|压缩/.test(op)) return 'tower';
+  if (/过滤|浸取|溶|萃取|结晶|浓缩|沉|酸化|净化|干燥|精制|配料|吹出|循环|分离|脱/.test(op)) return 'tanks';
+  return i%3===0 ? 'hall' : (i%3===1 ? 'tower' : 'tanks');
+}
+
+function building(faces, it){
+  var x=it.x, z=it.z, k=it.kind, idx=it.i, h=0;
+  var B=PAL.body, B2=PAL.body2, M=PAL.metal;
+  if (k==='hall'){
+    box(faces, x,0,z, 5.0, 2.5, 3.6, B, idx);
+    gable(faces, x,2.5,z, 5.0, 1.1, 3.6, PAL.accent, idx);
+    box(faces, x-1.55,0,z+1.82, 1.0, 1.5, 0.06, mix(B,[60,50,40],.45), idx);
+    box(faces, x+1.5,0,z+1.82, 0.7, 0.9, 0.06, mix(B,[60,50,40],.3), idx);
+    for (wx=-1.3; wx<=0.5; wx+=0.9)
+      box(faces, x+wx+0.9,1.62,z+1.83, 0.52, 0.5, 0.05, mix(B,[90,80,66],.34), idx);
+    box(faces, x-2.9,0,z+0.9, 0.85, 0.5, 0.7, M, idx);
+    box(faces, x+2.95,0,z-0.6, 0.7, 0.42, 0.6, M, idx);
+    if (it.chimney) cyl(faces, x+2.0, 2.4, z-1.1, 0.34, 3.2, 10, M, idx);
+    if (it.chimney) cyl(faces, x+2.0, 5.5, z-1.1, 0.36, 0.28, 10, PAL.dark, idx);
+    h = 3.4;
+    if (it.chimney) h = 5.9;
+  } else if (k==='tower'){
+    cyl(faces, x,0,z, 1.15, 4.6, 14, B, idx);
+    cyl(faces, x,4.6,z, 1.18, 0.22, 14, M, idx);
+    cyl(faces, x,1.5,z, 1.19, 0.12, 14, PAL.olive, idx);
+    cyl(faces, x,3.1,z, 1.19, 0.12, 14, PAL.olive, idx);
+    dome(faces, x,4.8,z, 1.15, 0.9, 14, 3, PAL.roof, idx);
+    box(faces, x+0.0,0,z+1.35, 1.9, 0.85, 0.9, B2, idx);
+    cyl(faces, x+0.68,0.85,z+1.35, 0.22, 1.5, 8, M, idx);
+    box(faces, x-2.1,0,z+0.6, 1.0, 0.5, 0.8, M, idx);
+    h = 5.9;
+  } else if (k==='tanks'){
+    cyl(faces, x-1.35,0,z, 1.05, 1.85, 14, B, idx);
+    dome(faces, x-1.35,1.85,z, 1.05, 0.55, 14, 2, PAL.roof, idx);
+    cyl(faces, x+1.35,0,z+0.55, 0.92, 1.55, 14, B2, idx);
+    dome(faces, x+1.35,1.55,z+0.55, 0.92, 0.5, 14, 2, PAL.roof, idx);
+    cyl(faces, x-1.35,0.55,z+0.0, 1.06, 0.1, 14, PAL.olive, idx);
+    box(faces, x,0,z-1.5, 3.2, 0.6, 0.5, M, idx);
+    box(faces, x-0.0,0.6,z-1.55, 2.4, 0.16, 0.2, mix(M,[90,80,66],.25), idx);
+    box(faces, x+2.6,0,z+0.9, 0.9, 0.55, 0.75, B2, idx);
+    h = 2.7;
+  } else if (k==='kiln'){
+    box(faces, x,0,z, 5.4, 0.95, 2.2, B2, idx);
+    var cnt=12, rr=1.0, len=4.4, cy=0.95+rr*0.92;
+    for (var i=0;i<cnt;i++){
+      var a0=i/cnt*Math.PI*2, a1=(i+1)/cnt*Math.PI*2;
+      var p0=[x-len/2, cy+Math.cos(a0)*rr, z+Math.sin(a0)*rr];
+      var p1=[x-len/2, cy+Math.cos(a1)*rr, z+Math.sin(a1)*rr];
+      var p2=[x+len/2, cy+Math.cos(a1)*rr, z+Math.sin(a1)*rr];
+      var p3=[x+len/2, cy+Math.cos(a0)*rr, z+Math.sin(a0)*rr];
+      quad(faces, p0, p1, p2, p3, mix(M,[255,255,255], .12+.12*Math.sin(a0)), idx);
+    }
+    cyl(faces, x+len/2+0.05, cy-0.25, z, 0.55, 0.5, 10, PAL.dark, idx);
+    cyl(faces, x+2.1, 0.95, z-1.35, 0.42, 5.2, 10, M, idx);
+    cyl(faces, x+2.1, 6.0, z-1.35, 0.45, 0.3, 10, PAL.dark, idx);
+    box(faces, x-1.0,0.95,z+1.3, 1.2, 0.45, 0.7, M, idx);
+    cyl(faces, x-1.8, 0, z+1.2, 0.55, 1.3, 10, B2, idx);
+    h = 6.3;
+  }
+  return h;
+}
+
+/* ---------- 场景构建 ---------- */
+function buildScene(p){
+  var faces = [], items = [];
+  var n = p.stages.length;
+  var gap = 6.0;
+  var perRow = n <= 4 ? n : Math.ceil(n/2);
+  var rowZ = 3.9;
+  p.stages.forEach(function(s, i){
+    var row = Math.floor(i/perRow), col = i%perRow;
+    var x = (row%2===0 ? (col - (perRow-1)/2) : ((perRow-1)/2 - col)) * gap;
+    var z = (row===0 ? -rowZ : rowZ);
+    items.push({x:x, z:z, i:i, s:s, kind:kindOf(s.op, i, n),
+                chimney: (i%2===0), h:0});
+  });
+  items.forEach(function(it){ it.h = building(faces, it) + 0.9; });
+
+  // 避免连续三个相同类型
+  for (var k=2;k<items.length;k++){
+    if (items[k].kind===items[k-1].kind && items[k-1].kind===items[k-2].kind){
+      var alt = ['hall','tower','kiln','tanks'];
+      for (var m=0;m<alt.length;m++){ if (alt[m]!==items[k].kind){ items[k].kind = alt[m]; break; } }
+    }
+  }
+  items.forEach(function(it){ it.h = 0; });
+  faces.length = 0;
+  items.forEach(function(it){ it.h = building(faces, it) + 0.9; });
+
+  var maxRow = Math.min(n, perRow);
+  var hw = Math.max((maxRow-1)/2*gap + 3.3, 6.6);
+  var hd = n > perRow ? rowZ + 4.2 : 5.4;
+  box(faces, 0, -0.85, 0, hw*2, 0.85, hd*2, PAL.ground, -1);
+  var R = Math.max(hw*1.02, hd*1.35, 7);
+  st.faces = faces; st.items = items; st.R = R; st.hw = hw - 1.2; st.hd = hd - 0.6;
+}
+
+
+/* ---------- 投影（轴测） ---------- */
+var view = {s:10, cx:0, cy:0, ready:false};
+
+function rot2(p, cos, sin, cp, sp){
+  var x = p[0]*cos - p[2]*sin;
+  var z0 = p[0]*sin + p[2]*cos;
+  var y = p[1]*cp - z0*sp;
+  var z = p[1]*sp + z0*cp;
+  return [x, y, z];
+}
+
+function fitTarget(){
+  var cos=Math.cos(st.yaw), sin=Math.sin(st.yaw), cp=Math.cos(st.pitch), sp=Math.sin(st.pitch);
+  var minx=1e9, maxx=-1e9, miny=1e9, maxy=-1e9, i, j, q;
+  for (i=0;i<st.faces.length;i++){
+    var pp = st.faces[i].p;
+    for (j=0;j<pp.length;j++){
+      q = rot2(pp[j], cos, sin, cp, sp);
+      if (q[0]<minx) minx=q[0];
+      if (q[0]>maxx) maxx=q[0];
+      if (q[1]<miny) miny=q[1];
+      if (q[1]>maxy) maxy=q[1];
+    }
+  }
+  var padX = W>700 ? 56 : 30;
+  var padB = H > 560 ? 118 : (H > 450 ? 86 : 62);
+  var padT = H > 500 ? 54 : 42;
+  var availW = Math.max(100, W - padX);
+  var availH = Math.max(100, H - padT - padB);
+  var w = Math.max(1, maxx-minx), hh = Math.max(1, maxy-miny);
+  var s = Math.min(availW/w, availH/hh) * st.zoom;
+  return {s:s, cx: W/2 - (minx+maxx)/2*s, cy: padT + availH/2 + (maxy+miny)/2*s};
+}
+
+var LIGHT = (function(){ var v=[-0.45,0.86,0.42], m=Math.hypot(v[0],v[1],v[2]); return [v[0]/m,v[1]/m,v[2]/m]; })();
+
+function shade(col, pts){
+  if (!pts || pts.length < 3) return 'rgb(230,220,205)';
+  var ax=pts[1][0]-pts[0][0], ay=pts[1][1]-pts[0][1], az=pts[1][2]-pts[0][2];
+  var bx=pts[2][0]-pts[0][0], by=pts[2][1]-pts[0][1], bz=pts[2][2]-pts[0][2];
+  var nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
+  var m=Math.hypot(nx,ny,nz)||1;
+  var d=(nx*LIGHT[0]+ny*LIGHT[1]+nz*LIGHT[2])/m;
+  var f = 0.70 + 0.38*Math.max(0, d);
+  return 'rgb(' + Math.round(Math.min(255,col[0]*f)) + ',' + Math.round(Math.min(255,col[1]*f)) + ',' + Math.round(Math.min(255,col[2]*f)) + ')';
+}
+
+/* ---------- 绘制 ---------- */
+function draw(){
+  if (!W || !H) return;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.clearRect(0,0,W,H);
+
+  var cos=Math.cos(st.yaw), sin=Math.sin(st.yaw), cp=Math.cos(st.pitch), sp=Math.sin(st.pitch);
+  var t = fitTarget();
+  if (!view.ready){ view.s=t.s; view.cx=t.cx; view.cy=t.cy; view.ready=true; }
+  else {
+    view.s += (t.s-view.s)*0.22;
+    view.cx += (t.cx-view.cx)*0.22;
+    view.cy += (t.cy-view.cy)*0.22;
+  }
+  var P = function(p){ var q = rot2(p, cos, sin, cp, sp);
+    return {x: view.cx + q[0]*view.s, y: view.cy - q[1]*view.s, z: q[2]}; };
+
+  var active = Math.floor(st.flow) % st.items.length;
+  var list = [], grounds = [], i, j;
+  for (i=0;i<st.faces.length;i++){
+    var fc = st.faces[i], pts = [], zsum = 0, ysum = 0;
+    for (j=0;j<fc.p.length;j++){ var q2 = P(fc.p[j]); pts.push(q2); zsum += q2.z; ysum += fc.p[j][1]; }
+    var rec = {pts:pts, z:zsum/pts.length, c:fc.c, i:fc.i, w:fc.p, y:ysum/pts.length};
+    if (fc.i === -1) grounds.push(rec); else list.push(rec);
+  }
+  grounds.sort(function(a,b){ return a.y - b.y; });
+
+  // 管廊作为线段参与排序
+  for (i=0;i<st.items.length-1;i++){
+    var PA=st.items[i], PB=st.items[i+1];
+    for (var pl=0; pl<2; pl++){
+      var yy = 1.05 + pl*0.42;
+      var q1=P([PA.x, yy, PA.z - 1.5]), q2=P([PB.x, yy, PB.z - 1.5]);
+      list.push({line:[q1,q2], z:(q1.z+q2.z)/2 - 0.05, hot:(i===active && pl===1)});
+    }
+  }
+  list.sort(function(a,b){ return a.z - b.z; });
+
+  // 先画台体
+  for (i=0;i<grounds.length;i++){
+    var g0 = grounds[i];
+    ctx.beginPath();
+    ctx.moveTo(g0.pts[0].x, g0.pts[0].y);
+    for (j=1;j<g0.pts.length;j++) ctx.lineTo(g0.pts[j].x, g0.pts[j].y);
+    ctx.closePath();
+    ctx.fillStyle = shade(g0.c, g0.w);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120,98,74,.14)';
+    ctx.lineWidth = .8;
+    ctx.stroke();
+  }
+
+  // 地面网格
+  var hw = st.hw, hd = st.hd;
+  ctx.save();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(150,130,105,.13)';
+  for (var gx=-Math.ceil(hw); gx<=hw; gx+=2){
+    var ga=P([gx,0.012,-hd+0.6]), gb=P([gx,0.012,hd-0.6]);
+    ctx.beginPath(); ctx.moveTo(ga.x,ga.y); ctx.lineTo(gb.x,gb.y); ctx.stroke();
+  }
+  for (var gz=-hd+0.6; gz<=hd-0.6; gz+=2){
+    var gc=P([-hw+0.8,0.012,gz]), gd=P([hw-0.8,0.012,gz]);
+    ctx.beginPath(); ctx.moveTo(gc.x,gc.y); ctx.lineTo(gd.x,gd.y); ctx.stroke();
+  }
+  ctx.restore();
+
+  // 建筑投影
+  for (i=0;i<st.items.length;i++){
+    var si = st.items[i];
+    var sp2 = P([si.x, 0.03, si.z]);
+    var rx = (si.kind==='hall' ? 3.4 : si.kind==='kiln' ? 3.2 : 2.4) * view.s;
+    ctx.save();
+    ctx.translate(sp2.x + rx*0.14, sp2.y + rx*0.05);
+    ctx.rotate(0.34);
+    ctx.scale(1, 0.46);
+    var grd = ctx.createRadialGradient(0,0,0,0,0,rx*1.12);
+    grd.addColorStop(0,'rgba(112,90,64,.15)');
+    grd.addColorStop(.55,'rgba(112,90,64,.07)');
+    grd.addColorStop(1,'rgba(112,90,64,0)');
+    ctx.fillStyle=grd;
+    ctx.beginPath(); ctx.arc(0,0,rx*1.12,0,6.2832); ctx.fill();
+    ctx.restore();
+  }
+
+  // 厂区道路
+  var road = [];
+  for (i=0;i<st.items.length;i++){
+    var it = st.items[i];
+    road.push(P([it.x, 0.02, it.z + 0.05]));
+  }
+  if (road.length > 1){
+    ctx.save();
+    ctx.lineJoin='round'; ctx.lineCap='round';
+    ctx.strokeStyle='rgba(206,192,172,.72)';
+    ctx.lineWidth=Math.max(7, view.s*0.36);
+    ctx.beginPath(); ctx.moveTo(road[0].x, road[0].y);
+    for (i=1;i<road.length;i++) ctx.lineTo(road[i].x, road[i].y);
+    ctx.stroke();
+    ctx.setLineDash([7,9]);
+    ctx.lineDashOffset = -(st.flow*22) % 16;
+    ctx.strokeStyle='rgba(182,90,48,.5)';
+    ctx.lineWidth=Math.max(1.8, view.s*0.09);
+    ctx.beginPath(); ctx.moveTo(road[0].x, road[0].y);
+    for (i=1;i<road.length;i++) ctx.lineTo(road[i].x, road[i].y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // 立面 / 管线
+  for (i=0;i<list.length;i++){
+    var f2 = list[i];
+    if (f2.line){
+      ctx.save();
+      ctx.lineCap='round';
+      if (f2.hot){
+        ctx.strokeStyle='rgba(182,90,48,.14)'; ctx.lineWidth=Math.max(9, view.s*0.46);
+        ctx.beginPath(); ctx.moveTo(f2.line[0].x, f2.line[0].y); ctx.lineTo(f2.line[1].x, f2.line[1].y); ctx.stroke();
+        ctx.strokeStyle='rgba(182,90,48,.95)'; ctx.lineWidth=Math.max(2.6, view.s*0.15);
+        ctx.beginPath(); ctx.moveTo(f2.line[0].x, f2.line[0].y); ctx.lineTo(f2.line[1].x, f2.line[1].y); ctx.stroke();
+      } else {
+        ctx.strokeStyle='rgba(170,152,128,.72)'; ctx.lineWidth=Math.max(2, view.s*0.11);
+        ctx.beginPath(); ctx.moveTo(f2.line[0].x, f2.line[0].y); ctx.lineTo(f2.line[1].x, f2.line[1].y); ctx.stroke();
+      }
+      ctx.restore();
+      continue;
+    }
+    var col = f2.c;
+    if (f2.i === active) col = mix(col, ACCENT, .40);
+    ctx.beginPath();
+    ctx.moveTo(f2.pts[0].x, f2.pts[0].y);
+    for (j=1;j<f2.pts.length;j++) ctx.lineTo(f2.pts[j].x, f2.pts[j].y);
+    ctx.closePath();
+    ctx.fillStyle = shade(col, f2.w);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120,98,74,.15)';
+    ctx.lineWidth = .8;
+    ctx.stroke();
+  }
+
+  // 流动光点
+  var fi = Math.floor(st.flow), ft = st.flow - fi;
+  if (fi < st.items.length-1){
+    var a0 = st.items[fi], a1 = st.items[fi+1];
+    var mx = a0.x + (a1.x-a0.x)*ft, mz = a0.z + (a1.z-a0.z)*ft;
+    var my = 1.26 + Math.sin(ft*Math.PI)*0.55;
+    var mp = P([mx, my, mz]);
+    var rr = Math.max(4.5, view.s*0.22);
+    var gr = ctx.createRadialGradient(mp.x, mp.y, 0, mp.x, mp.y, rr*3.2);
+    gr.addColorStop(0,'rgba(226,140,96,.9)');
+    gr.addColorStop(.45,'rgba(200,110,70,.3)');
+    gr.addColorStop(1,'rgba(200,110,70,0)');
+    ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(mp.x, mp.y, rr*3.2, 0, 6.2832); ctx.fill();
+    ctx.fillStyle='#fffdf8'; ctx.beginPath(); ctx.arc(mp.x, mp.y, rr*0.58, 0, 6.2832); ctx.fill();
+  }
+
+  // 标签
+  var fs = Math.max(10.5, Math.min(13, W*0.013));
+  for (i=0;i<st.items.length;i++){
+    var itm = st.items[i];
+    var lp = P([itm.x, itm.h + 0.3, itm.z]);
+    var on2 = (i === active);
+    var txt = itm.s.op;
+    ctx.font = (on2?'600 ':'500 ') + fs + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    var tw = ctx.measureText(txt).width;
+    var bh = Math.max(18, W*0.023), gap2 = 6, padL = 8, padR = 9;
+    var numW = bh*0.72;
+    var totalW = padL + numW + gap2 + tw + padR;
+    var bx = lp.x - totalW/2, by = lp.y - bh - 6;
+
+    ctx.strokeStyle = on2 ? 'rgba(182,90,48,.5)' : 'rgba(170,152,128,.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(lp.x, by+bh); ctx.lineTo(lp.x, lp.y + 3); ctx.stroke();
+    ctx.save();
+    ctx.shadowColor = 'rgba(90,70,45,.13)'; ctx.shadowBlur = 9; ctx.shadowOffsetY = 2;
+    roundRect(bx, by, totalW, bh, bh/2);
+    ctx.fillStyle = on2 ? 'rgba(255,248,241,.97)' : 'rgba(255,253,248,.87)';
+    ctx.fill();
+    ctx.restore();
+    roundRect(bx, by, totalW, bh, bh/2);
+    ctx.strokeStyle = on2 ? 'rgba(182,90,48,.85)' : 'rgba(206,192,172,.72)';
+    ctx.lineWidth = 1; ctx.stroke();
+
+    ctx.beginPath(); ctx.arc(bx+padL+numW/2, by+bh/2, numW/2, 0, 6.2832);
+    ctx.fillStyle = on2 ? '#b65a30' : 'rgba(206,192,172,.55)'; ctx.fill();
+    ctx.fillStyle = on2 ? '#fffdf8' : '#5b5246';
+    ctx.font = '600 ' + Math.max(9, bh*0.46) + 'px -apple-system,"PingFang SC",sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(String(i+1), bx+padL+numW/2, by+bh/2+.5);
+
+    ctx.textAlign='left';
+    ctx.fillStyle = on2 ? '#221f1b' : '#6b6156';
+    ctx.font = (on2?'600 ':'500 ') + fs + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText(txt, bx+padL+numW+gap2, by+bh/2+0.5);
+  }
+}
+function q3x(q){ return q.x - view.s*0.12; }
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
+}
+</script>
+<script>
+/* ---------- 交互与循环 ---------- */
+function resize(){
+  var r = sceneEl.getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = r.width; H = r.height;
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+}
+
+var tabsEl = document.getElementById('tabs');
+var infoEl = document.getElementById('info');
+var dashEl = document.getElementById('dash');
+var pnameEl = document.getElementById('pname');
+var pposEl = document.getElementById('ppos');
+
+function buildTabs(){
+  var last='';
+  DATA.forEach(function(p,i){
+    if (p.grp!==last){
+      var g=document.createElement('div'); g.className='grp'; g.textContent=p.grp;
+      tabsEl.appendChild(g); last=p.grp;
+    }
+    var b=document.createElement('button');
+    b.className='tab';
+    b.innerHTML='<span class="idx">'+(i<9?'0':'')+(i+1)+'</span><span>'+p.name+'</span>';
+    b.onclick=function(){ if(st.i!==i){ st.i=i; render(i); } };
+    tabsEl.appendChild(b);
+  });
+}
+
+function render(i){
+  var p = DATA[i];
+  var all = tabsEl.querySelectorAll('.tab');
+  for (var k=0;k<all.length;k++) all[k].classList.toggle('on', k===i);
+  var on = all[i];
+  var side = document.querySelector('.side');
+  if (on && side){
+    if (window.innerWidth > 900){
+      var ty = on.offsetTop - side.clientHeight/2 + on.offsetHeight/2;
+      side.scrollTo({top: Math.max(0, ty), behavior:'smooth'});
+    } else {
+      side.scrollTo({left: Math.max(0, on.offsetLeft - side.clientWidth/2 + on.offsetWidth/2), behavior:'smooth'});
+    }
+  }
+
+  pnameEl.textContent = p.name;
+  pposEl.textContent = (i<9?'0':'') + (i+1) + ' / ' + DATA.length;
+
+  var dh='';
+  p.stages.forEach(function(){ dh += '<i><b></b></i>'; });
+  dashEl.innerHTML = dh;
+
+  st.step = 0; st.flow = 0; st.zoom = 1; view.ready = false;
+  buildScene(p);
+  updateInfo();
+}
+
+function updateInfo(){
+  var p = DATA[st.i], k = Math.min(p.stages.length-1, Math.floor(st.flow) % p.stages.length);
+  var s = p.stages[k];
+  var html = '<div class="l1"><span class="no">STEP ' + (k<9?'0':'') + (k+1) + ' / ' + p.stages.length + '</span>';
+  html += '<span class="op">' + s.op + '</span>';
+  if (s.sub) html += '<span class="sb">' + s.sub + '</span></div>';
+  if (s.eq) html += '<div class="eq">' + s.eq + '</div>';
+  if (s.note) html += '<div class="nt">' + s.note + '</div>';
+  infoEl.innerHTML = html;
+
+  var segs = dashEl.children;
+  for (var i=0;i<segs.length;i++){
+    segs[i].classList.toggle('done', i<k);
+    segs[i].classList.toggle('cur', i===k);
+  }
+  st.step = k;
+}
+
+/* 拖动 / 缩放 */
+cv.addEventListener('pointerdown', function(e){
+  st.drag = true; st.lx = e.clientX; st.ly = e.clientY; st.idle = 0;
+  cv.classList.add('drag'); cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', function(e){
+  if (!st.drag) return;
+  st.yaw += (e.clientX - st.lx) * 0.007;
+  st.pitch = Math.max(0.1, Math.min(1.15, st.pitch + (e.clientY - st.ly) * 0.005));
+  st.lx = e.clientX; st.ly = e.clientY; st.idle = 0;
+});
+function endDrag(e){ st.drag = false; cv.classList.remove('drag'); }
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('wheel', function(e){
+  e.preventDefault();
+  st.zoom = Math.max(.62, Math.min(1.9, st.zoom * Math.exp(e.deltaY * 0.0011)));
+}, {passive:false});
+
+var btnPlay = document.getElementById('btnPlay');
+var btnSpin = document.getElementById('btnSpin');
+var btnReset = document.getElementById('btnReset');
+
+btnPlay.onclick = function(){
+  st.playing = !st.playing;
+  btnPlay.classList.toggle('off', !st.playing);
+  btnPlay.querySelector('.lbl').textContent = st.playing ? '暂停' : '播放';
+};
+btnSpin.onclick = function(){
+  st.spin = !st.spin;
+  btnSpin.classList.toggle('off', !st.spin);
+};
+btnReset.onclick = function(){
+  st.yaw = -0.66; st.pitch = 0.58; st.zoom = 1;
+};
+if (window.matchMedia('(prefers-reduced-motion: reduce)').matches){ st.spin = false; btnSpin.classList.add('off'); }
+
+/* 主循环 */
+var SPEED = 0.45;
+var prev = 0, lastStep = -1;
+function loop(t){
+  var dt = prev ? Math.min(0.05, (t-prev)/1000) : 0.016;
+  prev = t;
+  if (st.playing && !st.drag){
+    st.flow += dt * SPEED;
+    var total = DATA[st.i].stages.length;
+    if (st.flow > total - 1) st.flow = 0;
+    var k = Math.min(total-1, Math.floor(st.flow));
+    if (k !== lastStep){ lastStep = k; updateInfo(); }
+  }
+  var seg = dashEl.children[st.step];
+  if (seg && seg.firstChild) seg.firstChild.style.width = ((st.flow - Math.floor(st.flow))*100).toFixed(1) + '%';
+  st.idle += dt;
+  if (st.spin && !st.drag && st.idle > 2.5) st.yaw += dt * 0.06;
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* 启动 */
+buildTabs();
+resize();
+var mh = (location.hash||'').match(/p=(\d+)/);
+if (mh){ var n0 = parseInt(mh[1],10)-1; if (n0>=0 && n0<DATA.length) st.i = n0; }
+render(st.i);
+window.addEventListener('resize', function(){ resize(); draw(); });
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+

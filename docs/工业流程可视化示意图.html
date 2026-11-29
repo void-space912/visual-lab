@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f0e6">
+<title>工业流程可视化示意图</title>
+<style>
+:root{
+  --paper:#f5f0e6;
+  --card:#fffdf8;
+  --ink:#221f1b;
+  --ink-2:#5b5246;
+  --muted:#8c8275;
+  --faint:#a89a84;
+  --line:#ded5c6;
+  --line-2:#eae2d4;
+  --accent:#b65a30;
+  --accent-2:#d98a5c;
+  --accent-soft:#f7e7db;
+  --olive:#7c8a53;
+  --dur:1800ms;
+  --ease:cubic-bezier(.22,.72,.24,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  min-height:100vh;
+  color:var(--ink);
+  background:radial-gradient(120% 90% at 50% -14%, #fdfaf4 0%, #f5f0e6 52%, #efe7d8 100%);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  font-size:15px;line-height:1.55;
+  overflow-x:hidden;
+}
+::selection{background:var(--accent-soft);color:var(--ink)}
+.blob,.grain{position:fixed;pointer-events:none;z-index:0}
+.blob{border-radius:50%;filter:blur(72px);opacity:.6}
+.b1{width:540px;height:540px;top:-190px;left:-160px;background:#f2dcc6;animation:drift1 26s ease-in-out infinite alternate}
+.b2{width:480px;height:480px;bottom:-210px;right:-150px;background:#e5e3c8;animation:drift2 34s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate(70px,50px) scale(1.1)}}
+@keyframes drift2{to{transform:translate(-60px,-40px) scale(1.08)}}
+.grain{inset:0;background-image:radial-gradient(circle at 1px 1px, rgba(120,100,70,.055) 1px, transparent 0);background-size:20px 20px}
+.page{position:relative;z-index:1;max-width:1000px;margin:0 auto;padding:52px 30px 96px}
+.hero{animation:up .8s var(--ease) both}
+h1{margin:0;font-size:28px;font-weight:600;letter-spacing:.12em;line-height:1.3}
+.sub{margin:11px 0 0;font-size:13px;color:var(--muted);letter-spacing:.09em}
+.rule{height:1px;margin-top:24px;background:linear-gradient(to right,var(--accent),var(--line-2) 42%,rgba(234,226,212,0) 94%);transform-origin:left;animation:draw 1.2s .15s var(--ease) both}
+@keyframes draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:52px;margin-top:34px}
+.side{position:sticky;top:26px;align-self:start;max-height:calc(100vh - 54px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d8cdb9 transparent;padding-right:2px}
+.side::-webkit-scrollbar{width:4px}
+.side::-webkit-scrollbar-thumb{background:#d8cdb9;border-radius:4px}
+.grp{font-size:10.5px;letter-spacing:.28em;color:var(--faint);padding:16px 12px 7px;white-space:nowrap}
+.grp:first-child{padding-top:0}
+.tabs{position:relative;display:flex;flex-direction:column;gap:2px}
+.ind{position:absolute;left:0;right:0;top:0;border-radius:9px;background:var(--card);
+  box-shadow:0 1px 2px rgba(70,52,32,.05),inset 2px 0 0 var(--accent);
+  transition:transform .5s var(--ease),height .3s var(--ease);pointer-events:none;opacity:0}
+.tab{position:relative;z-index:1;display:flex;align-items:baseline;gap:10px;padding:9px 12px;border:0;border-radius:9px;
+  background:transparent;font:inherit;font-size:13.5px;letter-spacing:.03em;color:var(--muted);
+  text-align:left;cursor:pointer;transition:color .22s,background .22s}
+.tab .idx{font-size:10.5px;font-variant-numeric:tabular-nums;opacity:.55;transition:opacity .22s}
+.tab:hover{color:var(--ink)}
+.tab.on{color:var(--ink)}
+.tab.on .idx{opacity:1;color:var(--accent)}
+.main{min-width:0}
+.panel{position:relative;max-width:620px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px;animation:up .55s var(--ease) both}
+.hl{display:flex;align-items:baseline;min-width:0}
+.head h2{margin:0;font-size:20px;font-weight:600;letter-spacing:.05em}
+.head .cnt{margin-left:10px;font-size:12px;color:var(--faint);letter-spacing:.06em}
+.mini{display:inline-flex;align-items:center;padding:6px 13px;border:1px solid var(--line);border-radius:999px;
+  background:var(--card);color:var(--muted);font:inherit;font-size:12px;letter-spacing:.08em;cursor:pointer;
+  transition:.22s;flex:none}
+.mini:hover{color:var(--ink);border-color:var(--faint)}
+.mini .pulse{width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:7px;animation:pulse 1.9s ease-in-out infinite}
+.mini.paused .pulse{background:var(--muted);animation:none}
+@keyframes pulse{0%,100%{opacity:.3;transform:scale(.75)}50%{opacity:1;transform:scale(1.15)}}
+.hr{display:flex;align-items:center;gap:13px;flex:none}
+.pos{font-size:11px;letter-spacing:.14em;color:var(--faint);font-variant-numeric:tabular-nums}
+.track{display:flex;gap:5px;margin-bottom:26px}
+.track i{flex:1;height:3px;border-radius:2px;background:rgba(190,175,152,.32);overflow:hidden;position:relative}
+.track i b{position:absolute;inset:0;width:0;background:var(--accent);border-radius:2px;opacity:.42}
+.track i.done b{width:100%}
+.track i.cur b{opacity:1;animation:fill var(--dur) linear forwards}
+@keyframes fill{from{width:0}to{width:100%}}
+.flow{display:flex;flex-direction:column}
+.io{padding:11px 16px;border:1px dashed #c9bca7;border-radius:11px;font-size:13.5px;color:var(--muted);
+  letter-spacing:.04em;animation:up .55s var(--ease) both}
+.io .k{display:inline-block;margin-right:12px;font-size:10.5px;letter-spacing:.22em;color:var(--faint)}
+.io.end{border-style:solid;border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+.io.end .k{color:var(--accent)}
+.link{position:relative;height:28px;flex:none}
+.link::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;
+  background-image:repeating-linear-gradient(to bottom,#cbc0ad 0 5px,transparent 5px 11px);
+  background-size:2px 11px;animation:flow .9s linear infinite}
+.link::after{content:"";position:absolute;left:50%;bottom:0;margin-left:-4px;width:0;height:0;
+  border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid #cbc0ad}
+.link.on::before{background-image:repeating-linear-gradient(to bottom,var(--accent) 0 5px,transparent 5px 11px)}
+.link.on::after{border-top-color:var(--accent)}
+.link .dot{position:absolute;left:50%;top:-3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;
+  background:var(--accent);opacity:0;box-shadow:0 0 0 5px rgba(182,90,48,.1)}
+.link.run .dot{animation:run .66s cubic-bezier(.45,0,.55,1) forwards}
+@keyframes run{0%{opacity:0;transform:translateY(0) scale(.5)}
+  30%{opacity:1;transform:translateY(6px) scale(1)}
+  100%{opacity:0;transform:translateY(28px) scale(.8)}}
+@keyframes flow{to{background-position-y:11px}}
+.stage{position:relative;display:flex;gap:14px;padding:13px 17px;background:var(--card);
+  border:1px solid var(--line);border-radius:11px;cursor:default;
+  box-shadow:0 1px 2px rgba(70,52,32,.045);
+  transition:border-color .4s var(--ease),background .4s var(--ease),box-shadow .4s var(--ease),transform .4s var(--ease);
+  animation:up .55s var(--ease) both}
+.stage::before{content:"";position:absolute;left:0;top:11px;bottom:11px;width:2px;border-radius:2px;
+  background:var(--accent);transform:scaleY(0);transform-origin:top;transition:transform .5s var(--ease)}
+.stage .num{flex:none;width:23px;height:23px;margin-top:1px;border-radius:50%;display:grid;place-items:center;
+  font-size:11.5px;font-variant-numeric:tabular-nums;background:#efe8da;color:var(--muted);
+  transition:background .4s,color .4s}
+.stage .body{min-width:0}
+.op{font-size:14.5px;font-weight:600;letter-spacing:.03em;transition:color .4s}
+.op .sub{margin-left:10px;font-size:12.5px;font-weight:400;color:var(--muted);letter-spacing:.02em}
+.eq{margin-top:6px;font-size:13px;color:var(--ink-2);letter-spacing:.01em;
+  font-family:ui-monospace,"SFMono-Regular",Consolas,"PingFang SC",monospace}
+.note{margin-top:5px;font-size:12.5px;color:var(--muted)}
+.tag{display:inline-block;margin-left:9px;padding:1px 7px;border-radius:999px;font-size:10.5px;letter-spacing:.1em;
+  color:var(--olive);background:rgba(124,138,83,.11);vertical-align:2px;font-weight:400}
+.stage.on{border-color:var(--accent);background:#fffaf4;box-shadow:0 6px 22px rgba(182,90,48,.12);transform:translateX(1px)}
+.stage.on::before{transform:scaleY(1)}
+.stage.on .num{background:var(--accent);color:#fffdf8;animation:pop .55s cubic-bezier(.34,1.5,.64,1)}
+.stage.on .op{color:var(--accent)}
+@keyframes pop{0%{transform:scale(.6)}55%{transform:scale(1.16)}100%{transform:scale(1)}}
+.flow.paused .link::before{animation-play-state:paused}
+.flow.paused .link .dot{animation-play-state:paused}
+.track.paused i.cur b{animation-play-state:paused}
+.panel{transition:opacity .22s ease,transform .22s ease}
+.foot{margin-top:34px;font-size:11.5px;color:var(--faint);letter-spacing:.1em}
+@media (max-width:820px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:0}
+  .side{position:sticky;top:0;z-index:30;margin:0 -20px 22px;padding:11px 20px;
+    background:rgba(246,241,232,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(222,213,198,.75)}
+  .tabs{flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:2px;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .grp{padding:2px 8px 2px 2px;display:flex;align-items:center;letter-spacing:.18em;font-size:10px}
+  .grp::after{content:"";width:1px;height:12px;margin-left:8px;background:var(--line)}
+  .ind{display:none}
+  .tab{white-space:nowrap;padding:8px 12px;border-radius:999px;border:1px solid transparent}
+  .tab.on{background:var(--card);border-color:var(--line);box-shadow:0 1px 3px rgba(70,52,32,.06)}
+}
+@media (max-width:600px){
+  .page{padding:34px 18px 72px}
+  .side{margin:0 -18px 20px;padding:10px 18px}
+  h1{font-size:21px;letter-spacing:.09em}
+  .sub{font-size:12px}
+  .rule{margin-top:18px}
+  .layout{margin-top:22px}
+  .head h2{font-size:17.5px}
+  .pos{display:none}
+  .track{margin-bottom:20px}
+  .stage{padding:12px 14px;gap:11px}
+  .op{font-size:14px}
+  .op .sub{margin-left:8px;font-size:12px}
+  .eq{font-size:12px}
+  .note{font-size:12px}
+  .io{padding:10px 14px;font-size:13px}
+  .link{height:22px}
+}
+@media (prefers-reduced-motion:reduce){
+  .blob,.link::before,.link .dot,.mini .pulse,.stage.on .num{animation:none!important}
+  .stage,.io,.head,.hero,.rule{animation:none!important}
+  .track i.cur b{animation:none!important;width:100%}
+}
+</style>
+</head>
+<body>
+<div class="blob b1"></div>
+<div class="blob b2"></div>
+<div class="grain"></div>
+<div class="page">
+  <div class="hero">
+    <h1>工业流程可视化示意图</h1>
+    <p class="sub">从原料到产品的物质转化路径</p>
+    <div class="rule"></div>
+  </div>
+  <div class="layout">
+    <aside class="side"><div class="tabs" id="tabs"></div></aside>
+    <main class="main"><div class="panel" id="panel"></div><div class="foot" id="foot"></div></main>
+  </div>
+</div>
+<script>
+var DATA = [
+  {grp:'海洋资源', name:'海水提镁', from:'海水', to:'金属镁 Mg', stages:[
+    {op:'沉镁', sub:'加入石灰乳 Ca(OH)₂', eq:'MgCl₂ + Ca(OH)₂ → Mg(OH)₂↓ + CaCl₂', note:'使 Mg²⁺ 以沉淀形式富集'},
+    {op:'过滤洗涤', sub:'分离 Mg(OH)₂ 沉淀', note:'洗去附着的可溶性杂质'},
+    {op:'酸化', sub:'加入盐酸', eq:'Mg(OH)₂ + 2HCl → MgCl₂ + 2H₂O'},
+    {op:'浓缩结晶', sub:'蒸发浓缩、冷却', note:'得到 MgCl₂·6H₂O 晶体'},
+    {op:'脱水', sub:'在 HCl 气流中加热', eq:'MgCl₂·6H₂O → MgCl₂ + 6H₂O', note:'抑制 Mg²⁺ 水解'},
+    {op:'电解', sub:'电解熔融 MgCl₂', eq:'MgCl₂ → Mg + Cl₂↑', note:'阴极析出镁，阳极放出氯气'}
+  ]},
+  {grp:'海洋资源', name:'海水提溴', from:'海水（浓缩）', to:'液溴 Br₂', stages:[
+    {op:'氯化氧化', sub:'通入 Cl₂，控制酸性', eq:'2Br⁻ + Cl₂ → Br₂ + 2Cl⁻'},
+    {op:'空气吹出', sub:'通入热空气', note:'低浓度溴随气流逸出，实现初步分离'},
+    {op:'吸收富集', sub:'用 SO₂ 水溶液吸收', eq:'Br₂ + SO₂ + 2H₂O → 2HBr + H₂SO₄'},
+    {op:'二次氯化', sub:'再次通入 Cl₂', eq:'2HBr + Cl₂ → Br₂ + 2HCl'},
+    {op:'蒸馏冷凝', sub:'加热蒸出溴蒸气', note:'冷凝后得到深红棕色液溴'}
+  ]},
+  {grp:'海洋资源', name:'海带提碘', from:'海带', to:'碘 I₂', stages:[
+    {op:'灼烧', sub:'海带灰化', note:'碘以 I⁻ 形式富集于灰中'},
+    {op:'浸取', sub:'加水浸泡、搅拌', note:'I⁻ 溶于水'},
+    {op:'过滤', sub:'除去不溶性杂质', note:'得含 I⁻ 的澄清溶液'},
+    {op:'氧化', sub:'通入 Cl₂ 或加入 H₂O₂', eq:'Cl₂ + 2I⁻ → I₂ + 2Cl⁻'},
+    {op:'萃取分液', sub:'用 CCl₄ 萃取', note:'下层呈紫红色，实现碘的富集'},
+    {op:'蒸馏', sub:'分离碘与有机溶剂', note:'得到紫黑色碘晶体'}
+  ]},
+  {grp:'海洋资源', name:'氯碱工业', from:'饱和食盐水', to:'烧碱 · 氯气 · 氢气', stages:[
+    {op:'精制', sub:'除去 Ca²⁺、Mg²⁺、SO₄²⁻', note:'防止杂质在电解槽中生成沉淀或放电'},
+    {op:'电解', sub:'阳离子交换膜电解槽', eq:'2NaCl + 2H₂O → 2NaOH + H₂↑ + Cl₂↑', note:'阳极：2Cl⁻ − 2e⁻ → Cl₂↑　｜　阴极：2H₂O + 2e⁻ → H₂↑ + 2OH⁻'},
+    {op:'产物分离', sub:'阳极室 Cl₂，阴极室 H₂ 与 NaOH', note:'交换膜阻止 Cl⁻ 与 OH⁻ 混合'},
+    {op:'再加工', sub:'合成盐酸、次氯酸钠', eq:'Cl₂ + H₂ → 2HCl　｜　Cl₂ + 2NaOH → NaClO + NaCl + H₂O'}
+  ]},
+  {grp:'金属冶炼', name:'高炉炼铁', from:'铁矿石（Fe₂O₃）', to:'生铁', stages:[
+    {op:'燃烧供热', sub:'焦炭与热空气反应', eq:'C + O₂ → CO₂', note:'放出热量，维持炉内高温'},
+    {op:'制还原气', sub:'CO₂ 通过灼热焦炭层', eq:'CO₂ + C → 2CO'},
+    {op:'还原', sub:'CO 还原铁矿石', eq:'Fe₂O₃ + 3CO → 2Fe + 3CO₂', note:'铁水沉于炉底'},
+    {op:'造渣除杂', sub:'石灰石分解并造渣', eq:'CaCO₃ → CaO + CO₂↑　｜　CaO + SiO₂ → CaSiO₃', note:'除去脉石中的 SiO₂'},
+    {op:'出铁', sub:'铁水与炉渣分层排出', note:'得到含碳量较高的生铁'}
+  ]},
+  {grp:'金属冶炼', name:'电解法炼铝', from:'铝土矿（含 Al₂O₃）', to:'金属铝 Al', stages:[
+    {op:'碱溶', sub:'加入 NaOH 溶液', eq:'Al₂O₃ + 2NaOH → 2NaAlO₂ + H₂O', note:'Al₂O₃ 为两性氧化物，可溶于强碱'},
+    {op:'过滤', sub:'除去 Fe₂O₃ 等不溶杂质', note:'得到偏铝酸钠溶液'},
+    {op:'酸化沉铝', sub:'通入过量 CO₂', eq:'NaAlO₂ + CO₂ + 2H₂O → Al(OH)₃↓ + NaHCO₃'},
+    {op:'灼烧', sub:'高温分解 Al(OH)₃', eq:'2Al(OH)₃ → Al₂O₃ + 3H₂O'},
+    {op:'电解', sub:'冰晶石助熔，电解熔融 Al₂O₃', eq:'2Al₂O₃ → 4Al + 3O₂↑', note:'需消耗大量电能'}
+  ]},
+  {grp:'金属冶炼', name:'电解熔融氯化钠制钠', from:'精制食盐', to:'金属钠 Na', stages:[
+    {op:'精制除水', sub:'粗盐除杂并充分干燥', note:'水分会腐蚀电极并引发副反应'},
+    {op:'配料', sub:'加入 CaCl₂ 作助熔剂', note:'降低熔点，减少电能消耗'},
+    {op:'电解', sub:'电解熔融 NaCl（约 600 ℃）', eq:'2NaCl → 2Na + Cl₂↑', note:'阴极得金属钠，阳极得氯气'},
+    {op:'收集保存', sub:'液态钠冷却后浸没于煤油', note:'钠极易与水、氧气反应'}
+  ]},
+  {grp:'金属冶炼', name:'铜的冶炼', from:'铜矿石', to:'精铜 Cu', stages:[
+    {op:'富集', sub:'矿石破碎后浮选', note:'提高铜的含量，减少后续处理量'},
+    {op:'焙烧', sub:'通入空气高温煅烧', eq:'2Cu₂S + 3O₂ → 2Cu₂O + 2SO₂↑', note:'同时除去部分硫与挥发性杂质'},
+    {op:'吹炼', sub:'高温下 Cu₂S 与 Cu₂O 反应', eq:'2Cu₂O + Cu₂S → 6Cu + SO₂↑', note:'得到含金、银等杂质的粗铜'},
+    {op:'电解精炼', sub:'粗铜作阳极，纯铜作阴极，CuSO₄ 溶液', eq:'阳极：Cu − 2e⁻ → Cu²⁺　｜　阴极：Cu²⁺ + 2e⁻ → Cu', note:'比铜活泼的杂质进入溶液，金、银沉为阳极泥'},
+    {op:'湿法炼铜', sub:'稀硫酸浸取氧化铜矿，再加铁置换', eq:'CuO + H₂SO₄ → CuSO₄ + H₂O　｜　Fe + CuSO₄ → FeSO₄ + Cu', tag:'另一路线', note:'适用于低品位铜矿'}
+  ]},
+  {grp:'金属冶炼', name:'硅的提纯', from:'石英砂 SiO₂', to:'高纯硅 Si', stages:[
+    {op:'还原', sub:'高温下用焦炭还原', eq:'SiO₂ + 2C → Si（粗） + 2CO↑'},
+    {op:'氯化', sub:'300 ℃ 下与 HCl 反应', eq:'Si + 3HCl → SiHCl₃ + H₂', note:'将硅转化为易挥发的氯化物'},
+    {op:'蒸馏提纯', sub:'分馏分离 SiHCl₃', note:'除去杂质氯化物'},
+    {op:'还原', sub:'1100 ℃ 下用 H₂ 还原', eq:'SiHCl₃ + H₂ → Si（纯） + 3HCl', note:'得到高纯硅，用于半导体与光伏'}
+  ]},
+  {grp:'化工生产', name:'接触法制硫酸', from:'硫铁矿 FeS₂', to:'浓硫酸 H₂SO₄', stages:[
+    {op:'沸腾炉煅烧', sub:'通入足量空气，高温', eq:'4FeS₂ + 11O₂ → 2Fe₂O₃ + 8SO₂'},
+    {op:'净化', sub:'除尘、洗涤、干燥', note:'防止催化剂中毒'},
+    {op:'接触氧化', sub:'V₂O₅ 催化，400~500 ℃', eq:'2SO₂ + O₂ ⇌ 2SO₃', note:'可逆反应，需控制适宜条件'},
+    {op:'吸收', sub:'用 98.3% 浓硫酸吸收 SO₃', eq:'SO₃ + H₂O → H₂SO₄', note:'用水直接吸收会形成酸雾，吸收效率低'},
+    {op:'尾气处理', sub:'氨水吸收残余 SO₂', eq:'SO₂ + 2NH₃ + H₂O → (NH₄)₂SO₃'}
+  ]},
+  {grp:'化工生产', name:'氨氧化法制硝酸', from:'氨 NH₃', to:'硝酸 HNO₃', stages:[
+    {op:'催化氧化', sub:'氨与空气通过灼热铂铑合金网', eq:'4NH₃ + 5O₂ → 4NO + 6H₂O'},
+    {op:'氧化', sub:'NO 与氧气常温反应', eq:'2NO + O₂ → 2NO₂'},
+    {op:'水吸收', sub:'NO₂ 被水吸收', eq:'3NO₂ + H₂O → 2HNO₃ + NO', note:'得到的硝酸浓度约 50%~60%'},
+    {op:'循环', sub:'NO 返回氧化塔重复利用', note:'提高原料利用率'},
+    {op:'尾气处理', sub:'碱液吸收残余氮氧化物', eq:'NO₂ + NO + 2NaOH → 2NaNO₂ + H₂O'}
+  ]},
+  {grp:'化工生产', name:'合成氨', from:'天然气 / 煤', to:'氨 NH₃', stages:[
+    {op:'制原料气', sub:'天然气与水蒸气转化', eq:'CH₄ + H₂O → CO + 3H₂'},
+    {op:'变换', sub:'CO 与水蒸气反应', eq:'CO + H₂O → CO₂ + H₂'},
+    {op:'净化', sub:'除去 CO₂ 与含硫杂质', note:'防止催化剂中毒'},
+    {op:'压缩', sub:'加压至 10~30 MPa', note:'增大压强有利于平衡正向移动'},
+    {op:'合成', sub:'铁触媒催化，约 500 ℃', eq:'N₂ + 3H₂ ⇌ 2NH₃', note:'未反应的原料气循环使用'}
+  ]},
+  {grp:'化工生产', name:'侯氏制碱法', from:'饱和食盐水', to:'纯碱 Na₂CO₃', stages:[
+    {op:'饱和盐水', sub:'精制饱和 NaCl 溶液', note:'除去 Ca²⁺、Mg²⁺ 等杂质'},
+    {op:'通氨', sub:'先通入 NH₃ 使溶液呈碱性', eq:'NH₃ + H₂O + CO₂ → NH₄HCO₃', note:'增大 CO₂ 的溶解度'},
+    {op:'通二氧化碳', sub:'再通入 CO₂，析出晶体', eq:'NaCl + NH₃ + CO₂ + H₂O → NaHCO₃↓ + NH₄Cl'},
+    {op:'过滤煅烧', sub:'加热分解 NaHCO₃', eq:'2NaHCO₃ → Na₂CO₃ + H₂O + CO₂↑'},
+    {op:'循环利用', sub:'CO₂ 循环，母液析出 NH₄Cl', note:'NH₄Cl 可作氮肥，提高原料利用率'}
+  ]},
+  {grp:'化工生产', name:'漂白粉与漂白液', from:'石灰石 · 氯气', to:'漂白粉 / 漂白液', stages:[
+    {op:'制石灰乳', sub:'生石灰与水反应', eq:'CaO + H₂O → Ca(OH)₂', note:'放出大量热'},
+    {op:'氯化', sub:'将氯气通入石灰乳', eq:'2Cl₂ + 2Ca(OH)₂ → Ca(ClO)₂ + CaCl₂ + 2H₂O', note:'漂白粉的有效成分为 Ca(ClO)₂'},
+    {op:'制漂白液', sub:'氯气与氢氧化钠溶液反应', eq:'Cl₂ + 2NaOH → NaClO + NaCl + H₂O', note:'有效成分为 NaClO'},
+    {op:'使用原理', sub:'与空气中 CO₂、水反应生成 HClO', eq:'Ca(ClO)₂ + CO₂ + H₂O → CaCO₃↓ + 2HClO', note:'HClO 具有强氧化性，能漂白杀菌'}
+  ]},
+  {grp:'化石燃料与有机化工', name:'石油分馏与裂化', from:'原油', to:'汽油 · 乙烯 · 丙烯', stages:[
+    {op:'脱盐脱水', sub:'除去无机盐与水分', note:'防止设备腐蚀与催化剂中毒'},
+    {op:'常压分馏', sub:'按沸点不同分离', note:'得到石油气、汽油、煤油、柴油、重油'},
+    {op:'减压分馏', sub:'重油在减压下继续分馏', note:'降低沸点，避免高温下分解'},
+    {op:'裂化裂解', sub:'高温、催化剂使长链断裂', eq:'C₁₆H₃₄ → C₈H₁₈ + C₈H₁₆', note:'裂解温度更高，主要得到乙烯、丙烯'}
+  ]},
+  {grp:'化石燃料与有机化工', name:'煤的干馏', from:'煤', to:'焦炭 · 煤焦油 · 焦炉气', stages:[
+    {op:'洗选粉碎', sub:'除去矸石等杂质', note:'增大受热面积'},
+    {op:'隔绝空气加强热', sub:'干馏炉中约 1000 ℃', note:'属于化学变化'},
+    {op:'产物分离', sub:'焦炉气、煤焦油、焦炭分别收集', note:'煤焦油分馏可得苯、甲苯、酚等'},
+    {op:'综合利用', sub:'焦炭用于冶金，焦炉气作燃料', note:'分馏是物理变化，干馏是化学变化'}
+  ]},
+  {grp:'化石燃料与有机化工', name:'工业制乙醇', from:'乙烯 / 淀粉', to:'乙醇 C₂H₅OH', stages:[
+    {op:'获得原料', sub:'石油裂解得到乙烯', note:'或由淀粉发酵制取'},
+    {op:'乙烯水化', sub:'磷酸催化，加热加压', eq:'CH₂=CH₂ + H₂O → C₂H₅OH'},
+    {op:'发酵法', sub:'淀粉水解后用酶发酵', eq:'C₆H₁₂O₆ → 2C₂H₅OH + 2CO₂↑', tag:'另一路线', note:'主要用于酿酒与燃料乙醇'},
+    {op:'精馏', sub:'分离提纯乙醇', note:'得到 95% 乙醇，无水乙醇需进一步处理'}
+  ]},
+  {grp:'化石燃料与有机化工', name:'工业制乙酸', from:'乙烯 / 丁烷', to:'乙酸 CH₃COOH', stages:[
+    {op:'氧化', sub:'乙烯与氧气在催化剂作用下', eq:'2CH₂=CH₂ + O₂ → 2CH₃CHO', note:'生成乙醛'},
+    {op:'再氧化', sub:'乙醛继续被氧气氧化', eq:'2CH₃CHO + O₂ → 2CH₃COOH', note:'锰或钴的化合物作催化剂'},
+    {op:'丁烷液相氧化', sub:'空气中钴盐催化', tag:'另一路线', note:'由丁烷直接氧化得到乙酸'},
+    {op:'精馏', sub:'分离乙酸与水', note:'得到冰醋酸'}
+  ]}
+];
+
+var tabsEl = document.getElementById('tabs');
+var panel  = document.getElementById('panel');
+var footEl = document.getElementById('foot');
+var DUR = 1800;
+
+var st = {i:0, step:0, running:true, hover:false, visible:true, timer:null, started:0, remain:DUR, paused:false};
+var stageEls = [], linkEls = [], segEls = [], indEl = null, playBtn = null;
+
+var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (reduce) { st.running = false; st.paused = true; }
+
+/* ---------- 侧栏 ---------- */
+function buildTabs(){
+  indEl = document.createElement('div');
+  indEl.className = 'ind';
+  tabsEl.appendChild(indEl);
+  var lastGrp = '';
+  DATA.forEach(function(p, i){
+    if (p.grp !== lastGrp){
+      var g = document.createElement('div');
+      g.className = 'grp';
+      g.textContent = p.grp;
+      tabsEl.appendChild(g);
+      lastGrp = p.grp;
+    }
+    var b = document.createElement('button');
+    b.className = 'tab';
+    b.innerHTML = '<span class="idx">' + (i < 9 ? '0' : '') + (i + 1) + '</span><span>' + p.name + '</span>';
+    b.addEventListener('click', function(){ if (st.i !== i) { st.i = i; render(i); } });
+    tabsEl.appendChild(b);
+  });
+  footEl.textContent = '共 ' + DATA.length + ' 条流程 · 覆盖高中化学常见工业生产与物质提取';
+}
+
+function moveInd(){
+  var on = tabsEl.querySelector('.tab.on');
+  if (!on || !indEl) return;
+  if (window.innerWidth <= 820){ indEl.style.opacity = '0'; return; }
+  indEl.style.opacity = '1';
+  indEl.style.height = on.offsetHeight + 'px';
+  indEl.style.transform = 'translateY(' + on.offsetTop + 'px)';
+  var side = on.closest('.side');
+  if (side && side.scrollHeight > side.clientHeight + 4){
+    var y = on.offsetTop - side.clientHeight / 2 + on.offsetHeight / 2;
+    if (on.offsetTop < side.scrollTop || on.offsetTop + 40 > side.scrollTop + side.clientHeight){
+      side.scrollTo({top: Math.max(0, y), behavior: 'smooth'});
+    }
+  }
+}
+
+/* ---------- 主面板 ---------- */
+function render(i){
+  var p = DATA[i];
+  var all = tabsEl.querySelectorAll('.tab');
+  for (var k = 0; k < all.length; k++) all[k].classList.toggle('on', k === i);
+  moveInd();
+
+  var h = '';
+  h += '<div class="head"><div class="hl"><h2>' + p.name + '</h2><span class="cnt">' + p.stages.length + ' 步</span></div>';
+  h += '<div class="hr"><span class="pos">' + (i < 9 ? '0' : '') + (i + 1) + ' / ' + DATA.length + '</span>';
+  h += '<button class="mini' + (st.running ? '' : ' paused') + '" id="play"><span class="pulse"></span>' + (st.running ? '暂停' : '播放') + '</button></div></div>';
+  h += '<div class="track">';
+  p.stages.forEach(function(){ h += '<i><b></b></i>'; });
+  h += '</div>';
+  h += '<div class="flow" id="flow">';
+  h += '<div class="io"><span class="k">原料</span>' + p.from + '</div>';
+  h += '<div class="link"><span class="dot"></span></div>';
+  p.stages.forEach(function(s, k){
+    h += '<div class="stage" data-k="' + k + '" style="animation-delay:' + (k * 70) + 'ms">';
+    h += '<div class="num">' + (k + 1) + '</div>';
+    h += '<div class="body"><div class="op">' + s.op + (s.sub ? '<span class="sub">' + s.sub + '</span>' : '') + (s.tag ? '<span class="tag">' + s.tag + '</span>' : '') + '</div>';
+    if (s.eq) h += '<div class="eq">' + s.eq + '</div>';
+    if (s.note) h += '<div class="note">' + s.note + '</div>';
+    h += '</div></div>';
+    h += '<div class="link"><span class="dot"></span></div>';
+  });
+  h += '<div class="io end"><span class="k">产品</span>' + p.to + '</div>';
+  h += '</div>';
+
+  panel.innerHTML = h;
+  stageEls = panel.querySelectorAll('.stage');
+  linkEls   = panel.querySelectorAll('.link');
+  segEls    = panel.querySelectorAll('.track i');
+  playBtn   = document.getElementById('play');
+
+  playBtn.addEventListener('click', togglePlay);
+  for (var j = 0; j < stageEls.length; j++){
+    (function(idx){
+      stageEls[idx].addEventListener('mouseenter', function(){ st.hover = true; });
+      stageEls[idx].addEventListener('mouseleave', function(){ st.hover = false; });
+      stageEls[idx].addEventListener('click', function(){ activate(idx); });
+    })(j);
+  }
+
+  st.step = -1;
+  st.remain = DUR;
+  followOn = true;
+  if (window.scrollY > 8) window.scrollTo({top:0, behavior:'auto'});
+  activate(0, true);
+  observe();
+}
+
+function activate(k, first){
+  if (!stageEls.length) return;
+  for (var i = 0; i < stageEls.length; i++){
+    stageEls[i].classList.toggle('on', i === k);
+    linkEls[i].classList.toggle('on', i === k);
+    segEls[i].classList.remove('cur');
+    segEls[i].classList.toggle('done', i < k);
+  }
+  st.step = k;
+  if (!first) follow(stageEls[k]);
+  var seg = segEls[k];
+  seg.classList.add('cur');
+
+  var lk = linkEls[k];
+  lk.classList.remove('run');
+  void lk.offsetWidth;
+  if (!reduce) lk.classList.add('run');
+
+  st.started = performance.now();
+  st.remain = DUR;
+  schedule();
+}
+
+var followOn = true;
+['wheel','touchstart','keydown'].forEach(function(ev){
+  window.addEventListener(ev, function(){ followOn = false; }, {passive:true});
+});
+
+function follow(el){
+  if (reduce || !el || !followOn) return;
+  var r = el.getBoundingClientRect();
+  var vh = window.innerHeight;
+  if (r.top > 8 && r.bottom < vh - 8) return;
+  var d = r.bottom > vh ? r.bottom - vh + 44 : r.top - 44;
+  window.scrollTo({top: Math.max(0, window.scrollY + d), behavior: 'smooth'});
+}
+
+function schedule(){
+  if (st.timer){ clearTimeout(st.timer); st.timer = null; }
+  if (!st.running) return;
+  st.timer = setTimeout(function(){
+    if (st.hover || !st.visible){ schedule(); return; }
+    activate((st.step + 1) % stageEls.length);
+  }, st.remain);
+}
+
+function togglePlay(){
+  st.running = !st.running;
+  var flowEl = document.getElementById('flow');
+  playBtn.classList.toggle('paused', !st.running);
+  playBtn.innerHTML = '<span class="pulse"></span>' + (st.running ? '暂停' : '播放');
+  if (!st.running){
+    if (st.timer){ clearTimeout(st.timer); st.timer = null; }
+    st.remain = Math.max(120, DUR - (performance.now() - st.started));
+    if (flowEl) flowEl.classList.add('paused');
+    var cur = panel.querySelector('.track');
+    if (cur) cur.classList.add('paused');
+  } else {
+    if (flowEl) flowEl.classList.remove('paused');
+    var cur2 = panel.querySelector('.track');
+    if (cur2) cur2.classList.remove('paused');
+    st.started = performance.now() - (DUR - st.remain);
+    schedule();
+  }
+}
+
+/* 视口内才跑 */
+var io = null;
+function observe(){
+  if (!('IntersectionObserver' in window)) return;
+  if (io) io.disconnect();
+  io = new IntersectionObserver(function(es){
+    st.visible = es[0].isIntersecting;
+  }, {threshold:0.05});
+  io.observe(document.getElementById('flow'));
+}
+
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden){ if (st.timer){ clearTimeout(st.timer); st.timer = null; } }
+  else if (st.running && !st.paused) schedule();
+});
+window.addEventListener('resize', moveInd);
+
+/* 切换时的淡出 */
+var mq = window.matchMedia('(max-width: 820px)');
+buildTabs();
+render(0);
+window.addEventListener('load', function(){ moveInd(); setTimeout(moveInd, 400); });
+</script>
+</body>
+</html>

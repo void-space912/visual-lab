@@ -1,0 +1,689 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f0e6">
+<title>二维码生成器</title>
+<style>
+:root{
+  --paper:#f5f0e6;--card:#fffdf8;--ink:#221f1b;--ink-2:#5b5246;--muted:#8c8275;--faint:#a89a84;
+  --line:#ded5c6;--line-2:#eae2d4;--accent:#b65a30;--accent-soft:#f7e7db;--olive:#7c8a53;
+  --ease:cubic-bezier(.22,.72,.24,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;color:var(--ink);
+  background:radial-gradient(120% 90% at 50% -14%, #fdfaf4 0%, #f5f0e6 52%, #eee6d6 100%);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;font-size:15px;line-height:1.55;overflow-x:hidden;
+}
+::selection{background:var(--accent-soft);color:var(--ink)}
+.blob,.grain{position:fixed;pointer-events:none;z-index:0}
+.blob{border-radius:50%;filter:blur(74px);opacity:.5}
+.b1{width:560px;height:560px;top:-200px;left:-170px;background:#f0dfc9}
+.b2{width:500px;height:500px;bottom:-220px;right:-160px;background:#e6e4ca}
+.grain{inset:0;background-image:radial-gradient(circle at 1px 1px, rgba(120,100,70,.05) 1px, transparent 0);background-size:20px 20px}
+.page{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:40px 30px 56px}
+h1{margin:0;font-size:26px;font-weight:600;letter-spacing:.16em;animation:up .7s var(--ease) both}
+.sub{margin:9px 0 0;font-size:13px;color:var(--muted);letter-spacing:.08em;animation:up .7s .06s var(--ease) both}
+.rule{height:1px;margin-top:18px;background:linear-gradient(to right,var(--accent),var(--line-2) 42%,rgba(234,226,212,0) 94%);transform-origin:left;animation:draw 1.1s .15s var(--ease) both}
+@keyframes draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes up{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:26px;margin-top:24px;align-items:start}
+.col{display:flex;flex-direction:column;gap:14px}
+.card{background:rgba(255,253,248,.74);border:1px solid var(--line);border-radius:13px;padding:14px;box-shadow:0 10px 30px -26px rgba(90,66,40,.6)}
+.card h3{margin:0 0 11px;font-size:10.5px;font-weight:600;letter-spacing:.18em;color:var(--faint)}
+.tabs{display:flex;gap:4px;margin-bottom:12px;background:rgba(240,232,218,.7);padding:3px;border-radius:10px}
+.tab{flex:1;padding:7px 4px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:12.8px;
+  color:var(--muted);cursor:pointer;transition:.2s}
+.tab.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(70,52,32,.08)}
+textarea,input[type=text],input[type=url]{
+  width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#fffdf8;
+  font:inherit;font-size:13.5px;color:var(--ink);outline:none;transition:.2s;resize:vertical;
+}
+textarea{min-height:86px;font-family:ui-monospace,Consolas,"PingFang SC",monospace}
+textarea:focus,input[type=text]:focus,input[type=url]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(182,90,48,.10)}
+.meter{margin-top:9px;font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.meter b{color:var(--ink-2);font-weight:600}
+.bar{height:3px;border-radius:2px;background:#e8dfcd;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:2px;transition:width .2s,background .2s}
+.bar i.warn{background:#c9762f}
+.bar i.over{background:#b5442e}
+.opt{display:grid;grid-template-columns:74px 1fr;align-items:center;gap:10px;margin-bottom:9px}
+.opt:last-child{margin-bottom:0}
+.opt>span{font-size:12.5px;color:var(--muted)}
+.seg{display:flex;gap:4px}
+.seg button{flex:1;padding:6px 0;border:1px solid var(--line);border-radius:8px;background:var(--card);
+  font:inherit;font-size:12px;color:var(--muted);cursor:pointer;transition:.18s}
+.seg button.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.res{display:flex;align-items:center;gap:8px}
+input[type=color]{width:34px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p,50%), #e2d8c6 var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5.5px;border-radius:50%;
+  background:var(--card);border:1.5px solid var(--accent);box-shadow:0 1px 3px rgba(90,66,40,.25)}
+.preview{position:relative;border-radius:16px;overflow:hidden;padding:22px;display:flex;align-items:center;justify-content:center;
+  background-image:radial-gradient(circle at 1px 1px, rgba(120,100,70,.05) 1px, transparent 0),
+    radial-gradient(120% 120% at 32% 0%, #fffdf7 0%, #f8f2e7 46%, #efe6d6 100%);
+  background-size:22px 22px, 100% 100%;
+  border:1px solid var(--line);box-shadow:0 18px 44px -30px rgba(90,66,40,.5),inset 0 1px 0 #fff;
+  min-height:372px}
+canvas{display:block;border-radius:8px;box-shadow:0 6px 22px -14px rgba(90,66,40,.55);max-width:100%}
+.actions{display:flex;gap:8px;margin-top:14px}
+.btn{flex:1;padding:9px 12px;border-radius:9px;border:1px solid var(--line);background:var(--card);
+  font:inherit;font-size:13px;color:var(--ink-2);cursor:pointer;transition:.2s}
+.btn:hover{border-color:var(--faint);color:var(--ink);transform:translateY(-1px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff8f2}
+.btn.primary:hover{background:#a34f29;border-color:#a34f29}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.info{margin-top:12px;font-size:12px;color:var(--muted);line-height:1.75}
+.info b{color:var(--ink-2)}
+.filebox{display:flex;gap:12px;align-items:center;padding:10px;border:1px dashed var(--line);border-radius:10px;background:rgba(255,253,248,.6)}
+.filebox img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line-2)}
+.filebox .ph{width:64px;height:64px;border-radius:8px;background:#efe8da;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--faint)}
+.filebox .n{font-size:12.5px;color:var(--ink-2);word-break:break-all;line-height:1.5}
+.filebox .s{font-size:11px;color:var(--faint);margin-top:3px}
+.tip{font-size:11.5px;color:var(--faint);line-height:1.7;margin-top:9px}
+.tip b{color:#a8613c;font-weight:600}
+@media (max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:14px}
+  .col.right{order:-1}
+  .preview{min-height:auto;padding:16px}
+}
+@media (max-width:620px){
+  .page{padding:26px 14px 46px}
+  h1{font-size:19px;letter-spacing:.1em}
+  .sub{font-size:11.5px}
+  .layout{margin-top:16px}
+  .card{padding:12px}
+  .opt{grid-template-columns:64px 1fr;gap:8px}
+}
+@media (prefers-reduced-motion:reduce){.blob,.rule,h1,.sub{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="grain"></div>
+<div class="page">
+  <h1>二维码生成器</h1>
+  <p class="sub">链接 · 文本 · 文件 —— 生成可扫描的二维码</p>
+  <div class="rule"></div>
+  <div class="layout">
+    <div class="col">
+      <div class="card">
+        <h3>内容</h3>
+        <div class="tabs">
+          <button class="tab on" data-m="url">网址</button>
+          <button class="tab" data-m="text">文本</button>
+          <button class="tab" data-m="file">图片 / 视频</button>
+        </div>
+        <div id="paneUrl">
+          <input type="url" id="inUrl" placeholder="https://example.com" value="https://www.example.com">
+        </div>
+        <div id="paneText" style="display:none">
+          <textarea id="inText" placeholder="任意文字内容，例如一句提示、Wi-Fi 账号、联系方式……"></textarea>
+        </div>
+        <div id="paneFile" style="display:none">
+          <div class="filebox">
+            <div class="ph" id="filePh">未选择</div>
+            <div style="min-width:0">
+              <div class="n" id="fileName">还没有选择文件</div>
+              <div class="s" id="fileSize"></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button class="btn" id="btnPick">选择文件</button>
+            <button class="btn" id="btnLogo" disabled>用作中心图标</button>
+          </div>
+          <div class="tip">
+            二维码最多只能装 <b>约 270 字节</b>，图片和视频本身放不进去。三种可用做法：<br>
+            ① 把图片<b>放到二维码中心</b>当图标（扫描不受影响）；<br>
+            ② 把文件放到能公网访问的位置，输入它的<b>链接</b>；<br>
+            ③ 用<b>文件名</b>生成一个二维码（浏览器出于安全限制拿不到完整路径，扫码不会直接打开文件）。
+          </div>
+          <button class="btn" id="btnLocal" style="width:100%;margin-top:10px" disabled>用文件名生成二维码</button>
+        </div>
+        <div class="meter">
+          <span id="mtSize">0 / 271 字节</span>
+          <span id="mtVer">版本 — · 纠错 M</span>
+        </div>
+        <div class="bar"><i id="mtBar"></i></div>
+        <div id="msg" class="tip"></div>
+      </div>
+
+      <div class="card">
+        <h3>样式</h3>
+        <div class="opt"><span>纠错级别</span>
+          <div class="seg" id="segEC">
+            <button data-v="L">L</button><button data-v="M" class="on">M</button><button data-v="Q">Q</button><button data-v="H">H</button>
+          </div>
+        </div>
+        <div class="opt"><span>尺寸</span>
+          <div class="res"><input type="range" id="rSize" min="180" max="520" step="10" value="320"><output id="oSize" style="font-size:12px;color:var(--ink);width:52px;text-align:right">320 px</output></div>
+        </div>
+        <div class="opt"><span>留白</span>
+          <div class="res"><input type="range" id="rMargin" min="1" max="8" step="1" value="4"><output id="oMargin" style="font-size:12px;color:var(--ink);width:52px;text-align:right">4 格</output></div>
+        </div>
+        <div class="opt"><span>前景色</span>
+          <div class="res"><input type="color" id="cFg" value="#221f1b"><span style="font-size:11.5px;color:var(--faint)">二维码点阵</span></div>
+        </div>
+        <div class="opt"><span>背景色</span>
+          <div class="res"><input type="color" id="cBg" value="#fffdf8"><span style="font-size:11.5px;color:var(--faint)">底色与留白</span></div>
+        </div>
+        <div class="opt"><span>点样式</span>
+          <div class="seg" id="segDot">
+            <button data-v="square" class="on">方块</button><button data-v="round">圆点</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col right">
+      <div class="preview"><canvas id="cv" width="360" height="360"></canvas></div>
+      <div class="actions">
+        <button class="btn primary" id="btnSave">下载 PNG</button>
+        <button class="btn" id="btnCopy">复制内容</button>
+      </div>
+      <div class="info" id="info"></div>
+    </div>
+  </div>
+</div>
+<script>
+/* ==================== QR 编码 ==================== */
+var EC_LEVELS = {L:{ord:1, bit:1}, M:{ord:0, bit:0}, Q:{ord:3, bit:3}, H:{ord:2, bit:2}};
+var EC_TABLE = {
+  L: [null,[7,1,19],[10,1,34],[15,1,55],[20,1,80],[26,1,108],[18,2,68],[20,2,78],[24,2,97],[30,2,116],[18,2,68,2,69]],
+  M: [null,[10,1,16],[16,1,28],[26,1,44],[18,2,32],[24,2,43],[16,4,27],[18,4,31],[22,2,38,2,39],[22,3,36,2,37],[26,4,43,1,44]],
+  Q: [null,[13,1,13],[22,1,22],[18,2,17],[26,2,24],[18,2,15,2,16],[24,4,19],[18,2,14,4,15],[22,4,18,2,19],[20,4,16,4,17],[24,6,19,2,20]],
+  H: [null,[17,1,9],[28,1,16],[22,2,13],[16,4,9],[22,2,11,2,12],[28,4,15],[26,4,13,1,14],[26,4,14,2,15],[24,4,12,4,13],[28,6,15,2,16]]
+};
+var ALIGN = [null,[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50]];
+
+function blockInfo(ver, ec){
+  var t = EC_TABLE[ec][ver];
+  var ecn = t[0], b1 = t[1], d1 = t[2], b2 = t[3] || 0, d2 = t[4] || 0;
+  return {ecn:ecn, b1:b1, d1:d1, b2:b2, d2:d2, total: b1*d1 + b2*d2 + (b1+b2)*ecn};
+}
+function dataCodewords(ver, ec){
+  var t = EC_TABLE[ec][ver];
+  return t[1]*t[2] + (t[3]||0)*(t[4]||0);
+}
+function versionSize(ver){ return ver*4 + 17; }
+
+/* GF(256) 与 RS */
+var EXP = new Array(512), LOG = new Array(256);
+(function(){
+  var x = 1;
+  for (var i=0;i<255;i++){ EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; }
+  for (var j=255;j<512;j++) EXP[j] = EXP[j-255];
+})();
+function gmul(a,b){ return (a===0||b===0) ? 0 : EXP[LOG[a]+LOG[b]]; }
+function rsGen(n){
+  var g = [1];
+  for (var i=0;i<n;i++){
+    var ng = new Array(g.length+1).fill(0);
+    for (var j=0;j<g.length;j++){
+      ng[j] ^= gmul(g[j], 1);
+      ng[j+1] ^= gmul(g[j], EXP[i]);
+    }
+    g = ng;
+  }
+  return g;
+}
+function rsEncode(data, ecn){
+  var g = rsGen(ecn);
+  var res = new Array(ecn).fill(0);
+  for (var i=0;i<data.length;i++){
+    var factor = data[i] ^ res[0];
+    res.shift(); res.push(0);
+    if (factor !== 0){
+      for (var j=0;j<ecn;j++) res[j] ^= gmul(g[j+1], factor);
+    }
+  }
+  return res;
+}
+
+function encodeQR(text, ecLevel){
+  var bytes = new TextEncoder().encode(text);
+  var ver = 0;
+  for (var v=1; v<=10; v++){
+    var cap = dataCodewords(v, ecLevel) - (v < 10 ? 2 : 3);
+    if (bytes.length <= cap){ ver = v; break; }
+  }
+  if (!ver) throw new Error('TOO_LONG');
+
+  var bits = [];
+  function push(val, len){ for (var i=len-1;i>=0;i--) bits.push((val >> i) & 1); }
+  push(4, 4);
+  push(bytes.length, ver < 10 ? 8 : 16);
+  for (var i=0;i<bytes.length;i++) push(bytes[i], 8);
+
+  var total = dataCodewords(ver, ecLevel) * 8;
+  for (var k=0; k<4 && bits.length<total; k++) bits.push(0);
+  while (bits.length % 8) bits.push(0);
+  var data = [];
+  for (var b=0; b<bits.length; b+=8){
+    var val = 0;
+    for (var z=0; z<8; z++) val = (val<<1) | bits[b+z];
+    data.push(val);
+  }
+  var pads = [0xEC, 0x11], pi = 0;
+  var need = dataCodewords(ver, ecLevel);
+  while (data.length < need) data.push(pads[pi++ % 2]);
+
+  var info = blockInfo(ver, ecLevel);
+  var blocks = [], pos = 0;
+  for (var bi=0; bi<info.b1; bi++){ blocks.push(data.slice(pos, pos+info.d1)); pos += info.d1; }
+  for (var bj=0; bj<info.b2; bj++){ blocks.push(data.slice(pos, pos+info.d2)); pos += info.d2; }
+  var ecBlocks = blocks.map(function(bl){ return rsEncode(bl, info.ecn); });
+
+  var maxD = Math.max.apply(null, blocks.map(function(x){ return x.length; }));
+  var final = [];
+  for (var ci=0; ci<maxD; ci++){
+    for (var rb=0; rb<blocks.length; rb++){ if (ci < blocks[rb].length) final.push(blocks[rb][ci]); }
+  }
+  for (var ej=0; ej<info.ecn; ej++){
+    for (var eb=0; eb<ecBlocks.length; eb++) final.push(ecBlocks[eb][ej]);
+  }
+
+  return buildMatrix(ver, ecLevel, final, bytes.length);
+}
+
+function buildMatrix(ver, ecLevel, codewords, usedBytes){
+  var size = versionSize(ver);
+  var m = [], fn = [];
+  for (var i=0;i<size;i++){ m.push(new Array(size).fill(0)); fn.push(new Array(size).fill(0)); }
+
+  function setFn(r,c,v){ if (r>=0&&r<size&&c>=0&&c<size){ m[r][c]=v; fn[r][c]=1; } }
+
+  function finder(r0,c0){
+    for (var r=-1;r<=7;r++) for (var c=-1;c<=7;c++){
+      var rr=r0+r, cc=c0+c;
+      if (rr<0||rr>=size||cc<0||cc>=size) continue;
+      var on = (r>=0&&r<=6&&(c===0||c===6)) || (c>=0&&c<=6&&(r===0||r===6)) || (r>=2&&r<=4&&c>=2&&c<=4);
+      setFn(rr,cc,on?1:0);
+    }
+  }
+  finder(0,0); finder(0,size-7); finder(size-7,0);
+
+  for (var t=8;t<size-8;t++){
+    setFn(6,t, t%2===0?1:0);
+    setFn(t,6, t%2===0?1:0);
+  }
+
+  var al = ALIGN[ver];
+  for (var a=0;a<al.length;a++){
+    for (var b=0;b<al.length;b++){
+      var ar=al[a], ac=al[b];
+      if ((ar<=8 && ac<=8) || (ar<=8 && ac>=size-9) || (ar>=size-9 && ac<=8)) continue;
+      for (var dr=-2;dr<=2;dr++) for (var dc=-2;dc<=2;dc++){
+        var on2 = Math.max(Math.abs(dr),Math.abs(dc)) !== 1;
+        setFn(ar+dr, ac+dc, on2?1:0);
+      }
+    }
+  }
+
+  setFn(size-8, 8, 1);
+
+  for (var i2=0;i2<=8;i2++){
+    if (i2!==6){ setFn(8,i2,0); setFn(i2,8,0); }
+  }
+  for (var i3=0;i3<8;i3++){ setFn(8, size-1-i3, 0); setFn(size-1-i3, 8, 0); }
+  if (ver >= 7){
+    for (var i4=0;i4<6;i4++) for (var j4=0;j4<3;j4++){
+      setFn(size-11+j4, i4, 0);
+      setFn(i4, size-11+j4, 0);
+    }
+  }
+
+  var idx = 0, total = codewords.length*8;
+  function bitAt(n){ return (codewords[n>>3] >> (7-(n&7))) & 1; }
+  var col = size-1, up = true;
+  while (col > 0){
+    if (col === 6) col--;
+    for (var row=0; row<size; row++){
+      var r2 = up ? size-1-row : row;
+      for (var c2=0; c2<2; c2++){
+        var cc2 = col - c2;
+        if (fn[r2][cc2]) continue;
+        m[r2][cc2] = (idx < total) ? bitAt(idx) : 0;
+        idx++;
+      }
+    }
+    col -= 2; up = !up;
+  }
+
+  function maskAt(k, r, c){
+    switch(k){
+      case 0: return (r+c)%2===0;
+      case 1: return r%2===0;
+      case 2: return c%3===0;
+      case 3: return (r+c)%3===0;
+      case 4: return (Math.floor(r/2)+Math.floor(c/3))%2===0;
+      case 5: return ((r*c)%2 + (r*c)%3)===0;
+      case 6: return (((r*c)%2 + (r*c)%3)%2)===0;
+      case 7: return (((r+c)%2 + (r*c)%3)%2)===0;
+    }
+  }
+
+  function penalty(mat){
+    var score = 0, n = size, r, c, run, dark = 0;
+    for (r=0;r<n;r++){
+      run = 1;
+      for (c=1;c<n;c++){
+        if (mat[r][c]===mat[r][c-1]) run++; else { if (run>=5) score += 3 + (run-5); run = 1; }
+      }
+      if (run>=5) score += 3 + (run-5);
+    }
+    for (c=0;c<n;c++){
+      run = 1;
+      for (r=1;r<n;r++){
+        if (mat[r][c]===mat[r-1][c]) run++; else { if (run>=5) score += 3 + (run-5); run = 1; }
+      }
+      if (run>=5) score += 3 + (run-5);
+    }
+    for (r=0;r<n-1;r++) for (c=0;c<n-1;c++){
+      var v = mat[r][c];
+      if (v===mat[r][c+1] && v===mat[r+1][c] && v===mat[r+1][c+1]) score += 3;
+    }
+    var pat1 = [1,0,1,1,1,0,1,0,0,0,0], pat2 = [0,0,0,0,1,0,1,1,1,0,1];
+    function check(get){
+      for (var i=0;i<=n-11;i++){
+        var ok1=true, ok2=true;
+        for (var j=0;j<11;j++){
+          var v2 = get(i+j);
+          if (v2!==pat1[j]) ok1=false;
+          if (v2!==pat2[j]) ok2=false;
+        }
+        if (ok1) score += 40;
+        if (ok2) score += 40;
+      }
+    }
+    for (r=0;r<n;r++) check(function(j){ return mat[r][j]; });
+    for (c=0;c<n;c++) check(function(j){ return mat[j][c]; });
+    for (r=0;r<n;r++) for (c=0;c<n;c++) if (mat[r][c]) dark++;
+    var ratio = Math.abs(dark*100/(n*n) - 50);
+    score += Math.floor(ratio/5)*10;
+    return score;
+  }
+
+  var best = null, bestK = 0, bestScore = Infinity;
+  for (var k=0;k<8;k++){
+    var cur = [];
+    for (var rr2=0;rr2<size;rr2++){
+      var rowArr = new Array(size);
+      for (var cc3=0;cc3<size;cc3++){
+        rowArr[cc3] = fn[rr2][cc3] ? m[rr2][cc3] : (m[rr2][cc3] ^ (maskAt(k, rr2, cc3)?1:0));
+      }
+      cur.push(rowArr);
+    }
+    var s = penalty(cur);
+    if (s < bestScore){ bestScore = s; best = cur; bestK = k; }
+  }
+
+  var fmtData = (EC_LEVELS[ecLevel].bit << 3) | bestK;
+  var fmt = fmtData << 10;
+  for (var f=14; f>=10; f--) if ((fmt >> f) & 1) fmt ^= 0x537 << (f-10);
+  fmt = ((fmtData << 10) | fmt) ^ 0x5412;
+
+  function fbit(i){ return (fmt >> i) & 1; }
+  for (var q=0;q<=5;q++){ best[q][8] = fbit(q); }
+  best[7][8] = fbit(6); best[8][8] = fbit(7); best[8][7] = fbit(8);
+  for (var q2=9;q2<=14;q2++){ best[8][14-q2] = fbit(q2); }
+  for (var q3=0;q3<8;q3++){ best[8][size-1-q3] = fbit(q3); }
+  for (var q4=8;q4<15;q4++){ best[size-15+q4][8] = fbit(q4); }
+  best[size-8][8] = 1;
+
+  if (ver >= 7){
+    var vinfo = ver << 12;
+    var rem = vinfo;
+    for (var vb=17; vb>=12; vb--) if ((rem >> vb) & 1) rem ^= 0x1F25 << (vb-12);
+    vinfo = (ver << 12) | rem;
+    for (var vi=0; vi<18; vi++){
+      var vb2 = (vinfo >> vi) & 1;
+      best[Math.floor(vi/3)][size-11+vi%3] = vb2;
+      best[size-11+vi%3][Math.floor(vi/3)] = vb2;
+    }
+  }
+
+  return {
+    version: ver, size: size, modules: best, mask: bestK,
+    usedBytes: usedBytes, capacity: dataCodewords(ver, ecLevel), ec: ecLevel
+  };
+}
+
+/* ==================== 界面 ==================== */
+var opts = { ec:'M', size:320, margin:4, fg:'#221f1b', bg:'#fffdf8', dot:'square' };
+var mode = 'url';
+var logoImg = null, pickedFile = null, localQR = false;
+
+var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+var mtSize = document.getElementById('mtSize'), mtVer = document.getElementById('mtVer');
+var mtBar = document.getElementById('mtBar'), msgEl = document.getElementById('msg');
+var infoEl = document.getElementById('info');
+
+function currentText(){
+  if (mode === 'url') return document.getElementById('inUrl').value.trim();
+  if (mode === 'text') return document.getElementById('inText').value;
+  if (pickedFile) return pickedFile.name;
+  if (pickedFile) return '文件：' + pickedFile.name;
+  return '';
+}
+
+function render(){
+  var text = currentText();
+  var qr;
+  try {
+    if (!text){ throw new Error('EMPTY'); }
+    qr = encodeQR(text, opts.ec);
+    msgEl.innerHTML = '';
+  } catch(e){
+    drawPlaceholder();
+    mtSize.textContent = '0 字节';
+    mtVer.textContent = '版本 — · 纠错 ' + opts.ec;
+    mtBar.style.width = '0%';
+    mtBar.className = '';
+    if (e.message === 'TOO_LONG'){
+      msgEl.innerHTML = '<span style="color:#b5442e">内容太长（超过约 270 字节），请缩短文字，或把纠错级别改成 L。</span>';
+    } else if (e.message === 'EMPTY'){
+      msgEl.innerHTML = '<span style="color:#a89a84">输入内容后自动生成</span>';
+    } else {
+      msgEl.innerHTML = '<span style="color:#b5442e">生成失败：' + e.message + '</span>';
+    }
+    infoEl.textContent = '';
+    return;
+  }
+
+  var bytes = new TextEncoder().encode(text).length;
+  var cap = qr.capacity - (qr.version < 10 ? 2 : 3);
+  var pct = Math.min(100, bytes / cap * 100);
+  mtSize.textContent = bytes + ' / ' + cap + ' 字节';
+  mtVer.textContent = '版本 ' + qr.version + ' · 纠错 ' + opts.ec;
+  mtBar.style.width = pct + '%';
+  mtBar.className = pct > 92 ? 'over' : (pct > 70 ? 'warn' : '');
+
+  draw(qr);
+  infoEl.innerHTML = '<b>模块</b> ' + qr.size + ' × ' + qr.size + '　·　<b>掩码</b> ' + qr.mask +
+    '　·　<b>版本</b> ' + qr.version + '（' + qr.ec + '）<br>' +
+    '扫码即可读取内容；深色点阵配浅色背景最容易被手机识别。';
+}
+
+function drawPlaceholder(){
+  var s = opts.size;
+  cv.width = s; cv.height = s;
+  ctx.fillStyle = opts.bg;
+  ctx.fillRect(0,0,s,s);
+}
+
+function draw(qr){
+  var count = qr.size;
+  var total = count + opts.margin*2;
+  var mod = opts.size / total;
+  var S = Math.round(mod * total);
+  cv.width = S; cv.height = S;
+  cv.style.width = S + 'px';
+  cv.style.maxWidth = '100%';
+
+  ctx.fillStyle = opts.bg;
+  ctx.fillRect(0,0,S,S);
+  ctx.fillStyle = opts.fg;
+
+  var ox = opts.margin*mod, oy = opts.margin*mod;
+  if (opts.dot === 'round'){
+    var r = mod*0.5;
+    for (var y=0;y<count;y++){
+      for (var x=0;x<count;x++){
+        if (!qr.modules[y][x]) continue;
+        ctx.beginPath();
+        ctx.arc(ox + x*mod + mod/2, oy + y*mod + mod/2, mod*0.46, 0, 6.2832);
+        ctx.fill();
+      }
+    }
+  } else {
+    for (var y2=0;y2<count;y2++){
+      var runStart = -1;
+      for (var x2=0;x2<=count;x2++){
+        var on = x2 < count && qr.modules[y2][x2];
+        if (on && runStart < 0) runStart = x2;
+        if (!on && runStart >= 0){
+          ctx.fillRect(ox + runStart*mod, oy + y2*mod, (x2-runStart)*mod + 0.4, mod + 0.4);
+          runStart = -1;
+        }
+      }
+    }
+  }
+
+  if (logoImg){
+    var lw = S * 0.20;
+    var lx = S/2 - lw/2, ly = S/2 - lw/2;
+    var pad = lw*0.12;
+    ctx.fillStyle = opts.bg;
+    ctx.beginPath();
+    var rr = lw*0.22;
+    var x0 = lx-pad, y0 = ly-pad, w0 = lw+pad*2, h0 = lw+pad*2;
+    ctx.moveTo(x0+rr,y0); ctx.lineTo(x0+w0-rr,y0); ctx.quadraticCurveTo(x0+w0,y0,x0+w0,y0+rr);
+    ctx.lineTo(x0+w0,y0+h0-rr); ctx.quadraticCurveTo(x0+w0,y0+h0,x0+w0-rr,y0+h0);
+    ctx.lineTo(x0+rr,y0+h0); ctx.quadraticCurveTo(x0,y0+h0,x0,y0+h0-rr);
+    ctx.lineTo(x0,y0+rr); ctx.quadraticCurveTo(x0,y0,x0+rr,y0); ctx.closePath();
+    ctx.fill();
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x0+rr,y0); ctx.lineTo(x0+w0-rr,y0); ctx.quadraticCurveTo(x0+w0,y0,x0+w0,y0+rr);
+    ctx.lineTo(x0+w0,y0+h0-rr); ctx.quadraticCurveTo(x0+w0,y0+h0,x0+w0-rr,y0+h0);
+    ctx.lineTo(x0+rr,y0+h0); ctx.quadraticCurveTo(x0,y0+h0,x0,y0+h0-rr);
+    ctx.lineTo(x0,y0+rr); ctx.quadraticCurveTo(x0,y0,x0+rr,y0); ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(logoImg, lx, ly, lw, lw);
+    ctx.restore();
+  }
+}
+
+/* 交互 */
+document.querySelectorAll('.tab').forEach(function(t){
+  t.onclick = function(){
+    document.querySelectorAll('.tab').forEach(function(x){ x.classList.remove('on'); });
+    t.classList.add('on');
+    mode = t.dataset.m;
+    document.getElementById('paneUrl').style.display = mode==='url' ? '' : 'none';
+    document.getElementById('paneText').style.display = mode==='text' ? '' : 'none';
+    document.getElementById('paneFile').style.display = mode==='file' ? '' : 'none';
+    render();
+  };
+});
+document.getElementById('inUrl').oninput = render;
+document.getElementById('inText').oninput = render;
+
+document.querySelectorAll('#segEC button').forEach(function(b){
+  b.onclick = function(){
+    document.querySelectorAll('#segEC button').forEach(function(x){ x.classList.remove('on'); });
+    b.classList.add('on'); opts.ec = b.dataset.v;
+    if (opts.ec === 'H') { /* 高纠错更适合带图标 */ }
+    render();
+  };
+});
+document.querySelectorAll('#segDot button').forEach(function(b){
+  b.onclick = function(){
+    document.querySelectorAll('#segDot button').forEach(function(x){ x.classList.remove('on'); });
+    b.classList.add('on'); opts.dot = b.dataset.v; render();
+  };
+});
+
+var rSize = document.getElementById('rSize'), oSize = document.getElementById('oSize');
+rSize.oninput = function(){
+  opts.size = parseInt(rSize.value,10);
+  oSize.textContent = opts.size + ' px';
+  rSize.style.setProperty('--p', ((opts.size-180)/340*100)+'%');
+  render();
+};
+rSize.style.setProperty('--p', '41%');
+
+var rMargin = document.getElementById('rMargin'), oMargin = document.getElementById('oMargin');
+rMargin.oninput = function(){
+  opts.margin = parseInt(rMargin.value,10);
+  oMargin.textContent = opts.margin + ' 格';
+  render();
+};
+document.getElementById('cFg').oninput = function(e){ opts.fg = e.target.value; render(); };
+document.getElementById('cBg').oninput = function(e){ opts.bg = e.target.value; render(); };
+
+var fileInput = document.createElement('input');
+fileInput.type = 'file';
+fileInput.accept = 'image/*,video/*';
+fileInput.style.display = 'none';
+document.body.appendChild(fileInput);
+fileInput.onchange = function(){
+  var f = fileInput.files[0];
+  if (!f) return;
+  pickedFile = f;
+  document.getElementById('fileName').textContent = f.name;
+  document.getElementById('fileSize').textContent = (f.size/1024).toFixed(1) + ' KB · ' + (f.type || '未知类型');
+  document.getElementById('btnLogo').disabled = !/^image\//.test(f.type);
+  document.getElementById('btnLocal').disabled = false;
+  var ph = document.getElementById('filePh');
+  if (/^image\//.test(f.type)){
+    var url = URL.createObjectURL(f);
+    ph.outerHTML = '<img id="filePh" src="' + url + '" alt="">';
+  } else {
+    ph.textContent = (f.type.split('/')[1]||'FILE').toUpperCase().slice(0,5);
+  }
+  localQR = false;
+  render();
+};
+document.getElementById('btnPick').onclick = function(){ fileInput.click(); };
+document.getElementById('btnLocal').onclick = function(){
+  if (!pickedFile) return;
+  localQR = true;
+  render();
+};
+document.getElementById('btnLogo').onclick = function(){
+  if (!pickedFile || !/^image\//.test(pickedFile.type)) return;
+  var img = new Image();
+  img.onload = function(){ logoImg = img; render(); };
+  img.src = URL.createObjectURL(pickedFile);
+  if (opts.ec !== 'H'){ opts.ec = 'H'; document.querySelectorAll('#segEC button').forEach(function(b){ b.classList.toggle('on', b.dataset.v==='H'); }); }
+  render();
+};
+
+document.getElementById('btnSave').onclick = function(){
+  var a = document.createElement('a');
+  a.download = 'qrcode-' + Date.now() + '.png';
+  a.href = cv.toDataURL('image/png');
+  a.click();
+};
+document.getElementById('btnCopy').onclick = function(){
+  var t = currentText();
+  if (!t) return;
+  navigator.clipboard.writeText(t).then(function(){
+    var b = document.getElementById('btnCopy');
+    var old = b.textContent;
+    b.textContent = '已复制';
+    setTimeout(function(){ b.textContent = old; }, 1400);
+  });
+};
+
+render();
+</script>
+</body>
+</html>

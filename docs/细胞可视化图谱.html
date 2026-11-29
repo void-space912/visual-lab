@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f0e6">
+<title>细胞可视化图谱</title>
+<style>
+:root{
+  --paper:#f5f0e6;--card:#fffdf8;--ink:#221f1b;--ink-2:#5b5246;--muted:#8c8275;--faint:#a89a84;
+  --line:#ded5c6;--line-2:#eae2d4;--accent:#a8613c;--accent-soft:#f6e7db;--olive:#7c8a53;
+  --ease:cubic-bezier(.22,.72,.24,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;color:var(--ink);
+  background:radial-gradient(120% 90% at 50% -14%, #fdfaf4 0%, #f5f0e6 52%, #eee6d6 100%);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;font-size:15px;line-height:1.55;overflow-x:hidden;
+}
+::selection{background:var(--accent-soft);color:var(--ink)}
+.blob,.grain{position:fixed;pointer-events:none;z-index:0}
+.blob{border-radius:50%;filter:blur(74px);opacity:.55}
+.b1{width:560px;height:560px;top:-200px;left:-170px;background:#f0dfc9;animation:drift1 27s ease-in-out infinite alternate}
+.b2{width:500px;height:500px;bottom:-220px;right:-160px;background:#e6e4ca;animation:drift2 35s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate(70px,50px) scale(1.1)}}
+@keyframes drift2{to{transform:translate(-60px,-40px) scale(1.08)}}
+.grain{inset:0;background-image:radial-gradient(circle at 1px 1px, rgba(120,100,70,.05) 1px, transparent 0);background-size:20px 20px}
+.page{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:44px 30px 66px}
+h1{margin:0;font-size:27px;font-weight:600;letter-spacing:.14em;line-height:1.3;animation:up .8s var(--ease) both}
+.sub{margin:10px 0 0;font-size:13px;color:var(--muted);letter-spacing:.09em;animation:up .8s .06s var(--ease) both}
+.rule{height:1px;margin-top:20px;background:linear-gradient(to right,var(--accent),var(--line-2) 42%,rgba(234,226,212,0) 94%);transform-origin:left;animation:draw 1.2s .15s var(--ease) both}
+@keyframes draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:32px;margin-top:26px}
+.side{position:sticky;top:22px;align-self:start;max-height:calc(100vh - 44px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d8cdb9 transparent;padding-right:2px}
+.side::-webkit-scrollbar{width:4px}
+.side::-webkit-scrollbar-thumb{background:#d8cdb9;border-radius:4px}
+.grp{font-size:10.5px;letter-spacing:.2em;color:var(--faint);padding:15px 11px 6px;white-space:nowrap}
+.grp:first-child{padding-top:0}
+.tabs{position:relative;display:flex;flex-direction:column;gap:2px}
+.tab{display:flex;align-items:baseline;gap:9px;padding:8px 11px;border:0;border-radius:9px;background:transparent;
+  font:inherit;font-size:13px;letter-spacing:.03em;color:var(--muted);text-align:left;cursor:pointer;
+  transition:color .22s,background .22s,box-shadow .22s}
+.tab .idx{font-size:10.5px;font-variant-numeric:tabular-nums;opacity:.55}
+.tab:hover{color:var(--ink);background:#efe8da}
+.tab.on{color:var(--ink);background:var(--card);box-shadow:0 1px 2px rgba(70,52,32,.06),inset 2px 0 0 var(--accent)}
+.tab.on .idx{opacity:1;color:var(--accent)}
+.stagewrap{position:relative;min-width:0}
+.scene{position:relative;border-radius:16px;overflow:hidden;
+  background:radial-gradient(120% 120% at 32% 0%, #fffdf7 0%, #f8f2e7 46%, #efe6d6 100%);
+  border:1px solid var(--line);box-shadow:0 18px 44px -28px rgba(90,66,40,.5),inset 0 1px 0 #fff;
+  height:min(70vh,660px);min-height:430px;touch-action:pan-y}
+canvas{display:block;width:100%;height:100%;cursor:grab}
+canvas.drag{cursor:grabbing}
+.sname{position:absolute;left:16px;top:14px;z-index:3;pointer-events:none;max-width:60%}
+.sname b{display:block;font-size:16px;font-weight:600;letter-spacing:.06em}
+.sname span{font-size:11px;letter-spacing:.12em;color:var(--faint)}
+.ctrls{position:absolute;top:12px;right:12px;display:flex;gap:7px;z-index:3}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid rgba(222,213,198,.9);
+  background:rgba(255,253,248,.86);backdrop-filter:blur(8px);color:var(--muted);font:inherit;font-size:12px;
+  letter-spacing:.04em;cursor:pointer;transition:.2s;white-space:nowrap}
+.pill:hover{color:var(--ink);border-color:var(--faint)}
+.pill .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pl 1.9s ease-in-out infinite}
+.pill.off .dot{background:var(--muted);animation:none}
+@keyframes pl{0%,100%{opacity:.3;transform:scale(.75)}50%{opacity:1;transform:scale(1.15)}}
+.info{position:absolute;left:14px;bottom:14px;z-index:3;max-width:min(500px, calc(100% - 28px));
+  background:rgba(255,253,248,.9);backdrop-filter:blur(10px);border:1px solid rgba(222,213,198,.85);
+  border-radius:12px;padding:11px 14px;box-shadow:0 8px 24px -18px rgba(90,66,40,.7)}
+.info ul{margin:0;padding-left:15px}
+.info li{font-size:12.5px;color:var(--ink-2);margin:2px 0}
+.info li b{color:var(--ink);font-weight:600}
+.info .link{margin-top:7px;padding-top:7px;border-top:1px dashed rgba(222,213,198,.9);font-size:12px;color:var(--muted)}
+.info .link em{font-style:normal;color:var(--accent)}
+.hint{position:absolute;right:14px;bottom:14px;z-index:2;font-size:11px;letter-spacing:.1em;color:var(--faint);pointer-events:none}
+@media (max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:0}
+  .side{position:sticky;top:0;z-index:30;margin:0 -18px 14px;padding:10px 18px;max-height:none;overflow:visible;
+    background:rgba(246,241,232,.84);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(222,213,198,.75)}
+  .tabs{flex-direction:row;overflow-x:auto;gap:6px;scrollbar-width:none;padding-bottom:2px}
+  .tabs::-webkit-scrollbar{display:none}
+  .grp{padding:2px 8px 2px 2px;display:flex;align-items:center;letter-spacing:.14em;font-size:10px}
+  .grp::after{content:"";width:1px;height:12px;margin-left:8px;background:var(--line)}
+  .tab{white-space:nowrap;padding:8px 12px;border-radius:999px;border:1px solid transparent}
+  .tab.on{background:var(--card);border-color:var(--line);box-shadow:0 1px 3px rgba(70,52,32,.06)}
+}
+@media (max-width:620px){
+  .page{padding:28px 16px 52px}
+  h1{font-size:20px;letter-spacing:.1em}
+  .sub{font-size:11.5px}
+  .rule{margin-top:15px}
+  .layout{margin-top:16px}
+  .side{margin:0 -16px 12px;padding:9px 16px}
+  .scene{height:min(64vh,540px);min-height:400px;border-radius:14px}
+  .sname{left:12px;top:10px}.sname b{font-size:14px}.sname span{font-size:10px}
+  .ctrls{top:9px;right:9px;gap:5px}
+  .pill{padding:5px 9px;font-size:10.5px;letter-spacing:0}
+  .info{left:10px;right:10px;bottom:10px;padding:9px 11px;max-width:none}
+  .info li{font-size:11.5px}
+  .hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){.blob,.rule,h1,.sub{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="grain"></div>
+<div class="page">
+  <h1>细胞可视化图谱</h1>
+  <p class="sub">分子与细胞 · 结构、物质与能量</p>
+  <div class="rule"></div>
+  <div class="layout">
+    <aside class="side"><div class="tabs" id="tabs"></div></aside>
+    <div class="stagewrap">
+      <div class="scene" id="scene">
+        <canvas id="cv"></canvas>
+        <div class="sname"><b id="pname">细胞的结构</b><span id="ppos">01 / 07</span></div>
+        <div class="ctrls">
+          <button class="pill" id="btnPlay"><span class="dot"></span>暂停</button>
+          <button class="pill" id="btnSpin"><span class="dot"></span>自动旋转</button>
+          <button class="pill" id="btnReset">重置视角</button>
+        </div>
+        <div class="info" id="info"></div>
+        <div class="hint">拖动旋转 · 滚轮缩放</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/* ================= 调色 ================= */
+var C = {
+  mem:[236,219,192], head:[203,166,118], tail:[214,188,154],
+  nuc:[203,146,124], nucleolus:[176,110,92], chrom:[152,112,96],
+  mito:[192,101,66], mitoIn:[218,150,116],
+  chlo:[121,150,82], grana:[96,120,62],
+  er:[208,184,148], golgi:[196,164,120], ribo:[122,104,86],
+  prot:[201,154,91], protR:[168,120,80], bond:[140,110,80],
+  dna:[176,128,84], baseA:[206,150,104], baseT:[176,164,116], baseG:[196,150,124], baseC:[158,150,112],
+  water:[214,206,188], light:[230,196,120], atp:[214,160,96]
+};
+
+/* ================= 几何构造器 ================= */
+function Builder(){ this.f = []; this.anchors = []; this.rings = []; }
+Builder.prototype.face = function(pts, col, o){
+  o = o || {};
+  this.f.push({p:pts, c:col, a:(o.a === undefined ? 1 : o.a), w:!!o.wire});
+};
+Builder.prototype.sph = function(c, r, col, o){
+  o = o || {};
+  var seg = o.seg || 10, rings = o.rings || 6, rx=r[0], ry=r[1], rz=r[2];
+  var v = function(t, a){
+    return [c[0]+rx*Math.cos(t)*Math.cos(a), c[1]+ry*Math.sin(t), c[2]+rz*Math.cos(t)*Math.sin(a)];
+  };
+  for (var i=0;i<rings;i++){
+    var t0 = -Math.PI/2 + i/rings*Math.PI, t1 = -Math.PI/2 + (i+1)/rings*Math.PI;
+    for (var j=0;j<seg;j++){
+      var a0 = j/seg*Math.PI*2, a1 = (j+1)/seg*Math.PI*2;
+      this.face([v(t0,a0), v(t0,a1), v(t1,a1), v(t1,a0)], col, o);
+    }
+  }
+};
+Builder.prototype.tube = function(pts, r, col, o){
+  o = o || {};
+  var seg = o.seg || 5, i, j, rings = [];
+  for (i=0;i<pts.length;i++){
+    var p = pts[i];
+    var nxt = pts[Math.min(i+1, pts.length-1)], prv = pts[Math.max(i-1, 0)];
+    var d = [nxt[0]-prv[0], nxt[1]-prv[1], nxt[2]-prv[2]];
+    var dl = Math.hypot(d[0],d[1],d[2]) || 1;
+    d = [d[0]/dl, d[1]/dl, d[2]/dl];
+    var up = Math.abs(d[1]) > 0.9 ? [1,0,0] : [0,1,0];
+    var sx = d[1]*up[2]-d[2]*up[1], sy = d[2]*up[0]-d[0]*up[2], sz = d[0]*up[1]-d[1]*up[0];
+    var sl = Math.hypot(sx,sy,sz) || 1;
+    sx/=sl; sy/=sl; sz/=sl;
+    var ux = sy*d[2]-sz*d[1], uy = sz*d[0]-sx*d[2], uz = sx*d[1]-sy*d[0];
+    var ring = [];
+    for (j=0;j<seg;j++){
+      var a = j/seg*Math.PI*2, ca = Math.cos(a)*r, sa = Math.sin(a)*r;
+      ring.push([p[0]+sx*ca+ux*sa, p[1]+sy*ca+uy*sa, p[2]+sz*ca+uz*sa]);
+    }
+    rings.push(ring);
+  }
+  for (i=0;i<rings.length-1;i++){
+    for (j=0;j<seg;j++){
+      var j2 = (j+1)%seg;
+      this.face([rings[i][j], rings[i][j2], rings[i+1][j2], rings[i+1][j]], col, o);
+    }
+  }
+};
+Builder.prototype.box = function(c, s, col, o){
+  var x0=c[0]-s[0]/2, x1=c[0]+s[0]/2, y0=c[1]-s[1]/2, y1=c[1]+s[1]/2, z0=c[2]-s[2]/2, z1=c[2]+s[2]/2;
+  var p = [[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+  var q = [[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[0,3,7,4],[1,2,6,5]];
+  for (var i=0;i<6;i++) this.face([p[q[i][0]],p[q[i][1]],p[q[i][2]],p[q[i][3]]], col, o);
+};
+Builder.prototype.anchor = function(p, text, sub){
+  this.anchors.push({p:p, text:text, sub:sub || ''});
+};
+Builder.prototype.ring = function(c, r, col, a){
+  this.rings.push({c:c, r:r, col:col, a:(a===undefined?0.5:a)});
+};
+
+/* ================= 场景 ================= */
+var SCENES = [];
+
+/* --- 1 细胞的结构 --- */
+SCENES.push({
+  grp:'第3章 细胞的基本结构', name:'细胞的结构', title:'细胞的结构', yaw:-0.55, pitch:0.4,
+  points:[
+    '<b>细胞膜</b>：以磷脂双分子层为基本支架，控制物质进出',
+    '<b>细胞器</b>：线粒体供能、叶绿体光合、内质网与高尔基体加工运输',
+    '<b>细胞核</b>：遗传信息库，是细胞代谢和遗传的控制中心'
+  ],
+  link:'细胞是一个统一的整体：各细胞器既分工又合作，共同完成生命活动。',
+  build:function(t, A){
+    var spin = t*0.12;
+    A.sph([0,0,0],[5,4.7,4.7], C.mem, {seg:16, rings:10, a:.10});
+    A.ring([0,0,0], 5.0, [170,140,105], .55);
+    A.ring([0,0,0], 4.72, [186,160,126], .22);
+    // 内质网
+    var pts = [];
+    for (var i=0;i<=22;i++){
+      var a = i/22*Math.PI*2;
+      pts.push([-1.4 + 2.9*Math.cos(a), 0.1 + 0.9*Math.sin(a*1.7+t*0.3), 0.4 + 2.4*Math.sin(a)]);
+    }
+    A.tube(pts, 0.09, C.er, {seg:5});
+    // 细胞核
+    A.sph([-1.4,0.2,0.2],[1.7,1.65,1.65], C.nuc, {seg:12, rings:8, a:.96});
+    A.ring([-1.4,0.2,0.2], 1.7, [176,120,100], .45);
+    A.sph([-1.75,0.5,0.6],[0.62,0.62,0.62], C.nucleolus, {seg:8, rings:5});
+    // 线粒体
+    A.sph([2.15,1.5,-0.4],[0.78,1.2,0.78], C.mito, {seg:10, rings:6});
+    A.sph([2.55,-1.15,0.9],[0.7,1.05,0.7], C.mito, {seg:10, rings:6});
+    A.sph([3.15,0.5,-1.25],[0.62,0.95,0.62], C.mito, {seg:10, rings:6});
+    // 叶绿体
+    A.sph([0.7,2.5,1.1],[1.1,0.52,0.62], C.chlo, {seg:10, rings:6});
+    A.sph([1.1,-2.7,-0.7],[0.98,0.48,0.58], C.chlo, {seg:10, rings:6});
+    // 高尔基体
+    for (var k=0;k<4;k++){
+      A.sph([-2.7+k*0.05, -1.9+k*0.24, 0], [1.0-k*0.06, 0.09, 0.58], C.golgi, {seg:8, rings:2});
+    }
+    // 核糖体
+    for (var r0=0;r0<14;r0++){
+      var a2 = r0*2.3;
+      A.sph([-1.4+3.1*Math.cos(a2), 0.1+2.7*Math.sin(a2*1.3), 1.3+1.5*Math.sin(a2)],[0.12,0.12,0.12], C.ribo, {seg:4, rings:2});
+    }
+    // 囊泡
+    A.sph([3.3,-0.3,1.5],[0.4,0.4,0.4], C.er, {seg:8, rings:5});
+    A.anchor([-3.6,3.0,0], '细胞膜', '磷脂双分子层');
+    A.anchor([-1.2,1.75,0.3], '细胞核', '遗传信息库');
+    A.anchor([3.2,-0.5,-1.3], '线粒体', '有氧呼吸主要场所');
+    A.anchor([0.1,2.9,1.2], '叶绿体', '光合作用场所');
+    A.anchor([-4.0,-1.1,1.0], '内质网', '加工与运输');
+    A.anchor([-1.4,-2.9,0.2], '高尔基体', '分类与包装');
+  }
+});
+
+/* --- 2 细胞膜与物质运输 --- */
+SCENES.push({
+  grp:'第4章 细胞的物质输入和输出', name:'细胞膜与运输', title:'细胞膜与物质运输', yaw:-0.4, pitch:0.2,
+  points:[
+    '<b>流动镶嵌模型</b>：磷脂双分子层为基本骨架，蛋白质镶嵌、贯穿或覆盖其中，具有一定的流动性',
+    '<b>被动运输</b>：自由扩散与协助扩散，顺浓度梯度、不消耗能量',
+    '<b>主动运输</b>：逆浓度梯度，需要载体蛋白并消耗 ATP'
+  ],
+  link:'细胞膜的选择透过性，正是由磷脂双分子层和膜蛋白共同决定的。',
+  build:function(t, A){
+    var head=[202,166,120], tail=[212,186,150], sheet=[236,220,196];
+    var layers=[1,-1], i, k, sgn;
+    for (var li=0; li<2; li++){
+      sgn = layers[li];
+      for (i=0;i<15;i++){
+        var x = -3.15 + i*0.45, z = 0.0;
+        var yh = sgn*0.78;
+        A.sph([x, yh, z],[0.15,0.13,0.15], [196,152,102], {seg:6, rings:4});
+        A.box([x-0.048, yh - sgn*0.36, z],[0.05,0.62,0.05], tail, {});
+        A.box([x+0.048, yh - sgn*0.36, z],[0.05,0.62,0.05], tail, {});
+      }
+    }
+    // 通道蛋白
+    A.tube([[-0.55,1.35,0],[-0.55,0.5,0],[-0.55,-0.5,0],[-0.55,-1.35,0]], 0.3, [196,150,96], {seg:7});
+    // 载体蛋白
+    A.tube([[2.45,1.35,0],[2.45,0.5,0],[2.45,-0.5,0],[2.45,-1.35,0]], 0.34, [168,120,80], {seg:7});
+    // 自由扩散
+    for (i=0;i<3;i++){
+      var ph = ((t*0.42 + i*0.34) % 1);
+      A.sph([-3.0+i*0.35, 1.9 - ph*3.8, 0.42],[0.16,0.16,0.16], [230,224,210], {seg:8, rings:5});
+    }
+    // 协助扩散
+    for (i=0;i<2;i++){
+      var ph2 = ((t*0.55 + i*0.5) % 1);
+      A.sph([-0.55, 1.9 - ph2*3.8, 0],[0.16,0.16,0.16], [222,170,100], {seg:8, rings:5});
+    }
+    // 主动运输
+    var ph3 = ((t*0.45) % 1);
+    A.sph([2.45, -1.9 + ph3*3.8, 0],[0.17,0.17,0.17], [180,126,84], {seg:8, rings:5});
+    A.box([2.45, 1.9, 0],[0.4,0.18,0.4], [212,158,96], {});
+    A.anchor([-3.0, 1.95, 0.42], '自由扩散', '顺浓度 · 不需载体');
+    A.anchor([-0.55, 1.55, 0], '通道蛋白', '协助扩散');
+    A.anchor([2.45, -2.15, 0], '主动运输', '需载体 + ATP');
+    A.anchor([-2.4, -0.95, 0.42], '磷脂双分子层', '基本骨架');
+  }
+});
+
+/* --- 3 细胞核 --- */
+SCENES.push({
+  grp:'第3章 细胞的基本结构', name:'细胞核', title:'细胞核', yaw:-0.5, pitch:0.32,
+  points:[
+    '<b>核膜</b>：双层膜，把细胞质与核内物质分开',
+    '<b>核孔</b>：实现核质之间的物质交换和信息交流（如 mRNA 输出）',
+    '<b>核仁与染色质</b>：核仁与核糖体的形成有关；染色质主要由 DNA 和蛋白质组成'
+  ],
+  link:'细胞核是遗传信息库，细胞质中的蛋白质合成又离不开核内基因的指导。',
+  build:function(t, A){
+    A.sph([0,0,0],[3,2.9,2.9], C.nuc, {seg:16, rings:10, a:.26});
+    A.ring([0,0,0], 3.0, [176,120,100], .5);
+    A.ring([0,0,0], 2.82, [196,146,126], .32);
+    A.sph([-0.6,0.5,0.3],[0.95,0.9,0.9], C.nucleolus, {seg:10, rings:6});
+    // 染色质
+    for (var k=0;k<3;k++){
+      var pts=[];
+      for (var i=0;i<=26;i++){
+        var a = i/26*Math.PI*2 + k*2.1;
+        pts.push([1.5*Math.cos(a)*(1+0.22*Math.sin(a*3+t*0.5)), 1.35*Math.sin(a*1.4+k)+0.2*k, 1.25*Math.sin(a*0.9+k*1.7)]);
+      }
+      A.tube(pts, 0.075, C.chrom, {seg:4});
+    }
+    // 核孔
+    for (var p=0;p<6;p++){
+      var a2 = p/6*Math.PI*2 + 0.4;
+      A.sph([2.9*Math.cos(a2), 2.8*Math.sin(a2), 0.25],[0.17,0.17,0.12], [178,142,112], {seg:5, rings:3});
+    }
+    // mRNA 输出
+    var mt = (t*0.35)%1;
+    var pts2=[];
+    for (var j=0;j<=8;j++){
+      var q = j/8;
+      pts2.push([q*3.6-0.4, 0.9+Math.sin(q*6+t)*0.35, q*0.4-0.5+mt*0.1]);
+    }
+    A.tube(pts2, 0.09, C.atp, {seg:4});
+    A.anchor([0,2.85,0], '核膜', '双层膜');
+    A.anchor([-2.75,0.9,0.4], '核孔', '核质之间交换');
+    A.anchor([-0.75,-0.5,1.15], '核仁', '与核糖体形成有关');
+    A.anchor([1.7,-1.2,0.8], '染色质', 'DNA + 蛋白质');
+    A.anchor([2.6,0.35,-0.3], 'mRNA', '经核孔输出');
+  }
+});
+
+/* --- 4 线粒体 --- */
+SCENES.push({
+  grp:'第5章 细胞的能量供应和利用', name:'线粒体与呼吸作用', title:'线粒体与有氧呼吸', yaw:-0.5, pitch:0.26,
+  points:[
+    '<b>第一阶段</b>：细胞质基质中葡萄糖分解为丙酮酸，产生少量 [H] 和 ATP',
+    '<b>第二阶段</b>：丙酮酸进入线粒体基质，彻底分解为 CO₂ 和 [H]',
+    '<b>第三阶段</b>：内膜上进行 [H] 与 O₂ 结合生成水，释放大量能量'
+  ],
+  link:'有氧呼吸的场所依次为细胞质基质 → 线粒体基质 → 线粒体内膜，能量逐级释放。',
+  build:function(t, A){
+    A.sph([0,0,0],[3.3,1.7,1.7], C.mito, {seg:16, rings:10, a:.10});
+    // 嵴
+    for (var k=0;k<5;k++){
+      var x = -2.1 + k*1.05;
+      for (var s2=0;s2<2;s2++){
+        var yy = (s2? 0.62 : -0.62);
+        A.sph([x, yy, 0],[0.11, 0.6, 1.0], [250,242,228], {seg:8, rings:2});
+      }
+    }
+    // 基质蛋白颗粒
+    for (var r0=0;r0<7;r0++){
+      A.sph([-2.0+r0*0.62, 0.35*Math.sin(r0*2+t*0.8), 0.0], [0.1,0.1,0.1], [206,150,116], {seg:5, rings:3});
+    }
+    // H⁺ 与 ATP 颗粒
+    for (var i=0;i<4;i++){
+      var ph = ((t*0.5 + i*0.25)%1);
+      A.sph([-1.6+i*1.1, 1.2 + ph*1.3, 0.5*Math.sin(i)],[0.12,0.12,0.12], [232,204,158], {seg:6, rings:4});
+      A.sph([-1.6+i*1.1, -1.2 - ph*1.3, 0.5*Math.cos(i)],[0.15,0.15,0.15], [214,156,90], {seg:7, rings:4});
+    }
+    A.anchor([0,1.95,0], '外膜', '');
+    A.anchor([1.1,0.9,1.5], '内膜与嵴', '第三阶段场所');
+    A.anchor([2.9,-0.7,0.5], '基质', '第二阶段场所');
+    A.anchor([-1.6,2.5,0.5], 'H⁺', '跨膜形成浓度差');
+    A.anchor([1.9,-2.4,0.5], 'ATP', '能量货币');
+  }
+});
+
+/* --- 5 叶绿体 --- */
+SCENES.push({
+  grp:'第5章 细胞的能量供应和利用', name:'叶绿体与光合作用', title:'叶绿体与光合作用', yaw:-0.5, pitch:0.28,
+  points:[
+    '<b>光反应</b>：类囊体薄膜上进行，水的光解产生 O₂ 和 [H]，同时合成 ATP',
+    '<b>暗反应</b>：叶绿体基质中进行，CO₂ 被 C₅ 固定，经 [H] 和 ATP 还原生成有机物',
+    '<b>联系</b>：光反应为暗反应提供 [H] 和 ATP，暗反应为光反应提供 ADP 和 Pi'
+  ],
+  link:'光合作用把光能转变成化学能，与线粒体的呼吸作用共同构成生物界的能量循环。',
+  build:function(t, A){
+    A.sph([0,0,0],[3.4,1.9,1.9], C.chlo, {seg:16, rings:10, a:.12});
+    // 基粒（类囊体堆叠）
+    var pos = [[-1.7,0.2,-0.2],[-0.2,-0.35,0.55],[1.35,0.35,-0.35],[2.3,-0.3,-0.6]];
+    for (var k=0;k<pos.length;k++){
+      for (var s2=0;s2<4;s2++){
+        A.sph([pos[k][0], pos[k][1]-0.42+s2*0.28, pos[k][2]],[0.78,0.07,0.56], C.grana, {seg:8, rings:2});
+      }
+    }
+    // 基质类囊体连接
+    A.tube([[-1.7,0.2,-0.2],[-0.95,0.05,0.2],[-0.2,-0.35,0.55]], 0.07, C.grana, {seg:4});
+    A.tube([[-0.2,-0.35,0.55],[0.6,0.0,0.1],[1.35,0.35,-0.35]], 0.07, C.grana, {seg:4});
+    // 光
+    for (var i=0;i<3;i++){
+      var ph = (t*0.4 + i*0.33)%1;
+      var ly = 3.6 - ph*1.5;
+      A.tube([[-3.3+i*0.6, ly+0.75, -0.4+i*0.5],[-2.9+i*0.6, ly, -0.2+i*0.5]], 0.055, C.light, {seg:4, a:.75});
+    }
+    // O₂ 与糖
+    for (var j=0;j<3;j++){
+      var ph2 = ((t*0.35 + j*0.33)%1);
+      A.sph([-1.0+j*1.3, 1.9+ph2*1.6, 0.5],[0.15,0.15,0.15], C.light, {seg:5, rings:3});
+    }
+    A.sph([2.9,-1.3,0.6],[0.24,0.24,0.24], C.prot, {seg:6, rings:4});
+    A.anchor([-1.75,0.45,-0.2], '基粒', '类囊体堆叠');
+    A.anchor([0.35,-1.35,0.75], '基质', '暗反应场所');
+    A.anchor([1.45,0.55,-0.5], '类囊体薄膜', '光反应场所');
+    A.anchor([-1.0,3.0,0.5], 'O₂', '水的光解');
+    A.anchor([2.9,-1.75,0.6], '有机物', '暗反应产物');
+  }
+});
+
+/* --- 6 蛋白质 --- */
+SCENES.push({
+  grp:'第2章 组成细胞的分子', name:'氨基酸与蛋白质', title:'氨基酸与脱水缩合', yaw:-0.35, pitch:0.24,
+  points:[
+    '<b>氨基酸</b>：至少含一个氨基和一个羧基，且连在同一个碳原子上',
+    '<b>脱水缩合</b>：一个氨基酸的羧基与另一个的氨基脱去一分子水，形成肽键',
+    '<b>结构层次</b>：氨基酸 → 肽链 → 盘曲折叠 → 具有空间结构的蛋白质'
+  ],
+  link:'n 个氨基酸形成一条肽链时，脱去 n−1 分子水，形成 n−1 个肽键。',
+  build:function(t, A){
+    var n = 5, cyc = (t % 16) / 16;
+    var ease = function(x){ x = Math.min(1, Math.max(0, x)); return x*x*(3-2*x); };
+    var jp = ease((cyc - 0.16) / 0.24);
+    var fp = ease((cyc - 0.58) / 0.34);
+    var pts = [], i;
+    for (i=0;i<n;i++){
+      var rx0 = -3.6 + i*1.8;
+      var cx1 = -1.9 + i*1.05;
+      var x = rx0 + (cx1 - rx0) * jp;
+      var fa = i*1.15;
+      var hx = Math.cos(fa)*1.55, hy = -1.1 + i*0.55, hz = Math.sin(fa)*1.55;
+      x = x + (hx - x) * fp;
+      pts.push([x, hy*fp, hz*fp]);
+    }
+    for (i=0;i<n;i++){
+      var p = pts[i];
+      if (i > 0 && jp > 0.55){
+        var q = pts[i-1];
+        A.box([(p[0]+q[0])/2, (p[1]+q[1])/2, (p[2]+q[2])/2], [0.26,0.1,0.1], [150,116,84], {});
+      }
+      A.sph(p, [0.32,0.32,0.32], [198,148,86], {seg:9, rings:6});
+      var aa = i*1.1 + 0.6;
+      var g1 = [p[0]+Math.cos(aa)*0.62, p[1]+0.5, p[2]+Math.sin(aa)*0.62];
+      var g2 = [p[0]+Math.cos(aa+2.2)*0.66, p[1]-0.46, p[2]+Math.sin(aa+2.2)*0.66];
+      var g3 = [p[0]+Math.cos(aa+4.3)*0.62, p[1]+0.04, p[2]+Math.sin(aa+4.3)*0.62];
+      A.tube([p, g1], 0.05, [156,126,92], {seg:4});
+      A.tube([p, g2], 0.05, [156,126,92], {seg:4});
+      A.tube([p, g3], 0.05, [156,126,92], {seg:4});
+      A.sph(g1, [0.19,0.19,0.19], [176,188,152], {seg:6, rings:4});
+      A.sph(g2, [0.19,0.19,0.19], [200,152,138], {seg:6, rings:4});
+      A.sph(g3, [0.18,0.18,0.18], [186,152,104], {seg:6, rings:4});
+    }
+    if (cyc > 0.2 && cyc < 0.56){
+      var w = (cyc - 0.2) / 0.36;
+      A.sph([-2.55 + w*0.5, 0.9 + w*1.5, 0.5],[0.21,0.21,0.21], C.water, {seg:6, rings:4, a:Math.max(0, 1 - w*0.55)});
+    }
+    A.anchor([pts[0][0], pts[0][1]+0.95, pts[0][2]], '氨基', '—NH₂');
+    A.anchor([pts[1][0]+0.85, pts[1][1]-0.55, pts[1][2]], '羧基', '—COOH');
+    A.anchor([pts[2][0], pts[2][1]+1.0, pts[2][2]], 'R 基', '决定氨基酸种类');
+    A.anchor([pts[4][0]-0.2, pts[4][1]-0.7, pts[4][2]], '肽键', '—CO—NH—');
+  }
+});
+
+/* --- 7 DNA --- */
+SCENES.push({
+  grp:'第2章 组成细胞的分子', name:'核酸与 DNA', title:'DNA 双螺旋结构', yaw:0, pitch:0.1,
+  points:[
+    '<b>组成单位</b>：核苷酸由磷酸、五碳糖和含氮碱基构成',
+    '<b>双螺旋</b>：两条反向平行的脱氧核苷酸链盘旋成双螺旋结构',
+    '<b>碱基配对</b>：A 与 T 配对、G 与 C 配对，靠氢键连接'
+  ],
+  link:'DNA 的碱基排列顺序就是遗传信息，蛋白质的合成正是由它决定的。',
+  build:function(t, A){
+    var N=34, R2=1.5, Hh=4.6, spin=t*0.4;
+    var helix = function(ph){
+      var pts=[];
+      for (var i=0;i<=N;i++){
+        var q = i/N, a = q*Math.PI*3.2 + ph + spin;
+        pts.push([R2*Math.cos(a), -Hh/2 + q*Hh, R2*Math.sin(a)]);
+      }
+      return pts;
+    };
+    var s1 = helix(0), s2 = helix(Math.PI);
+    A.tube(s1, 0.145, C.dna, {seg:6});
+    A.tube(s2, 0.145, C.dna, {seg:6});
+    for (var i=2;i<N-1;i+=2){
+      var a = s1[i], b = s2[i];
+      var col = (i%8===0) ? C.baseA : (i%8===2 ? C.baseT : (i%8===4 ? C.baseG : C.baseC));
+      A.tube([a, b], 0.085, col, {seg:4});
+    }
+    A.anchor([s1[6][0], s1[6][1], s1[6][2]], '磷酸与脱氧核糖', '基本骨架');
+    A.anchor([0, 0.2, 0], '碱基对', 'A—T / G—C');
+    A.anchor([s2[26][0], s2[26][1], s2[26][2]], '氢键', '连接两条链');
+    A.anchor([0, Hh/2 - 0.3, 0], '双螺旋', '反向平行');
+  }
+});
+
+/* --- 8 有丝分裂 --- */
+SCENES.push({
+  grp:'第6章 细胞的生命历程', name:'有丝分裂', title:'细胞的有丝分裂', yaw:-0.45, pitch:0.3,
+  points:[
+    '<b>间期</b>：完成 DNA 复制和有关蛋白质的合成，细胞适度生长',
+    '<b>前期与中期</b>：染色体出现、纺锤体形成；着丝点排列在赤道板上，形态最清晰',
+    '<b>后期与末期</b>：着丝点分裂，姐妹染色单体分开移向两极；细胞缢裂形成两个子细胞'
+  ],
+  link:'有丝分裂把复制后的染色体平均分配到两个子细胞，保证了遗传性状的稳定性。',
+  build:function(t, A){
+    var cyc=(t%16)/16;
+    var ease=function(x){ x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); };
+    var p1=ease((cyc-0.08)/0.2), p2=ease((cyc-0.44)/0.22), p3=ease((cyc-0.7)/0.22);
+    var i, ang, sc, eq, pos;
+    // 细胞
+    A.sph([0,0,0],[2.9,2.7,2.7], C.mem, {seg:15, rings:9, a:.09});
+    A.ring([0,0,0], 2.9, [170,140,105], .45);
+    if (p3>0.01){
+      A.sph([0,-2.55*p3,0],[2.1,1.9,1.9], C.mem, {seg:12, rings:7, a:.16});
+      A.sph([0, 2.55*p3,0],[2.1,1.9,1.9], C.mem, {seg:12, rings:7, a:.16});
+    }
+    // 纺锤丝
+    for (i=0;i<4;i++){
+      ang = i*Math.PI/2 + 0.3;
+      eq = [Math.cos(ang)*1.15, 0, Math.sin(ang)*1.15];
+      A.tube([[0,-2.5,0], eq], 0.035, [196,178,150], {seg:3, a:.85});
+      A.tube([[0, 2.5,0], eq], 0.035, [196,178,150], {seg:3, a:.85});
+    }
+    // 染色体
+    for (i=0;i<4;i++){
+      ang = i*Math.PI/2 + 0.3;
+      sc = [Math.cos(ang)*1.75, Math.sin(ang*1.7)*1.15, Math.sin(ang)*1.5];
+      eq = [Math.cos(ang)*1.15, 0, Math.sin(ang)*1.15];
+      pos = [sc[0]+(eq[0]-sc[0])*p1, sc[1]+(eq[1]-sc[1])*p1, sc[2]+(eq[2]-sc[2])*p1];
+      var off = 0.42 + p2*1.15;
+      A.tube([[pos[0],pos[1]-off,pos[2]],[pos[0],pos[1]-off+0.5,pos[2]]], 0.16, [150,102,84], {seg:5});
+      A.tube([[pos[0],pos[1]+off,pos[2]],[pos[0],pos[1]+off-0.5,pos[2]]], 0.16, [150,102,84], {seg:5});
+    }
+    A.anchor([0, 3.05, 0], '细胞膜', '缢裂成两个子细胞');
+    A.anchor([1.5, 0.15, 1.15], '染色体', '着丝点排列在赤道板');
+    A.anchor([-1.35, 2.1, 0], '纺锤丝', '牵引染色体移向两极');
+  }
+});
+</script>
+<script>
+/* ================= 渲染引擎 ================= */
+var cv = document.getElementById('cv');
+var ctx = cv.getContext('2d');
+var sceneEl = document.getElementById('scene');
+var W=0, H=0, DPR=1;
+var ACC = [168,97,60];
+
+var st = {i:0, yaw:-0.55, pitch:0.42, zoom:1, playing:true, spin:true, drag:false,
+          lx:0, ly:0, idle:0, time:0, last:0};
+var view = {s:10, cx:0, cy:0, ready:false};
+
+var LIGHT = (function(){ var v=[-0.42,0.82,0.40], m=Math.hypot(v[0],v[1],v[2]); return [v[0]/m,v[1]/m,v[2]/m]; })();
+
+function rot2(p, cos, sin, cp, sp){
+  var x = p[0]*cos - p[2]*sin;
+  var z0 = p[0]*sin + p[2]*cos;
+  var y = p[1]*cp - z0*sp;
+  var z = p[1]*sp + z0*cp;
+  return [x, y, z];
+}
+function shade(col, pts){
+  if (!pts || pts.length<3) return 'rgb(220,210,195)';
+  var ax=pts[1][0]-pts[0][0], ay=pts[1][1]-pts[0][1], az=pts[1][2]-pts[0][2];
+  var bx=pts[2][0]-pts[0][0], by=pts[2][1]-pts[0][1], bz=pts[2][2]-pts[0][2];
+  var nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
+  var m=Math.hypot(nx,ny,nz)||1;
+  var d=(nx*LIGHT[0]+ny*LIGHT[1]+nz*LIGHT[2])/m;
+  var f = 0.74 + 0.34*Math.max(0,d);
+  return 'rgb(' + Math.round(Math.min(255,col[0]*f)) + ',' + Math.round(Math.min(255,col[1]*f)) + ',' + Math.round(Math.min(255,col[2]*f)) + ')';
+}
+function rgba(col, a){
+  return 'rgba(' + Math.round(col[0]) + ',' + Math.round(col[1]) + ',' + Math.round(col[2]) + ',' + a + ')';
+}
+
+function fitTarget(faces){
+  var cos=Math.cos(st.yaw), sin=Math.sin(st.yaw), cp=Math.cos(st.pitch), sp=Math.sin(st.pitch);
+  var minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9,i,j,q;
+  for (i=0;i<faces.length;i++){
+    var pp=faces[i].p;
+    for (j=0;j<pp.length;j++){
+      q = rot2(pp[j], cos, sin, cp, sp);
+      if (q[0]<minx)minx=q[0]; if (q[0]>maxx)maxx=q[0];
+      if (q[1]<miny)miny=q[1]; if (q[1]>maxy)maxy=q[1];
+    }
+  }
+  var padX = W>700 ? 60 : 30;
+  var padB = H>560 ? 150 : (H>450 ? 120 : 92);
+  var padT = H>500 ? 66 : 54;
+  var availW = Math.max(100, W-padX), availH = Math.max(100, H-padT-padB);
+  var w = Math.max(.001, maxx-minx), hh = Math.max(.001, maxy-miny);
+  var s = Math.min(availW/w, availH/hh) * st.zoom;
+  return {s:s, cx: W/2 - (minx+maxx)/2*s, cy: padT + availH/2 + (maxy+miny)/2*s};
+}
+
+function draw(){
+  if (!W||!H) return;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.clearRect(0,0,W,H);
+
+  var A = new Builder();
+  SCENES[st.i].build(st.time, A);
+  var faces = A.f;
+
+  var t2 = fitTarget(faces);
+  if (!view.ready){ view.s=t2.s; view.cx=t2.cx; view.cy=t2.cy; view.ready=true; }
+  else {
+    view.s += (t2.s-view.s)*0.2;
+    view.cx += (t2.cx-view.cx)*0.2;
+    view.cy += (t2.cy-view.cy)*0.2;
+  }
+
+  var cos=Math.cos(st.yaw), sin=Math.sin(st.yaw), cp=Math.cos(st.pitch), sp=Math.sin(st.pitch);
+  var P = function(p){ var q = rot2(p, cos, sin, cp, sp);
+    return {x: view.cx + q[0]*view.s, y: view.cy - q[1]*view.s, z: q[2]}; };
+
+  var op=[], tr=[], i, j;
+  for (i=0;i<faces.length;i++){
+    var f = faces[i], pts=[], zs=0;
+    for (j=0;j<f.p.length;j++){ var q2=P(f.p[j]); pts.push(q2); zs+=q2.z; }
+    var rec = {pts:pts, z:zs/pts.length, c:f.c, a:f.a, w:f.w, w3:f.p, f:f};
+    if (f.a >= 0.99) op.push(rec); else tr.push(rec);
+  }
+  op.sort(function(a,b){ return a.z-b.z; });
+  tr.sort(function(a,b){ return a.z-b.z; });
+
+  var paint = function(rec){
+    var pts2 = rec.pts;
+    ctx.beginPath();
+    ctx.moveTo(pts2[0].x, pts2[0].y);
+    for (var k=1;k<pts2.length;k++) ctx.lineTo(pts2[k].x, pts2[k].y);
+    ctx.closePath();
+    var fill = shade(rec.c, rec.w3);
+    if (rec.a < 0.99){
+      ctx.fillStyle = 'rgba(' + Math.round(rec.c[0]) + ',' + Math.round(rec.c[1]) + ',' + Math.round(rec.c[2]) + ',' + rec.a + ')';
+    } else ctx.fillStyle = fill;
+    ctx.fill();
+    if (rec.a > 0.99){
+      ctx.lineWidth = 0.55;
+      ctx.strokeStyle = 'rgba(120,96,70,.13)';
+      ctx.stroke();
+    }
+  };
+  for (i=0;i<op.length;i++) paint(op[i]);
+  for (i=0;i<tr.length;i++) paint(tr[i]);
+
+  for (i=0;i<A.rings.length;i++){
+    var rg = A.rings[i], rc = P(rg.c);
+    ctx.beginPath(); ctx.arc(rc.x, rc.y, rg.r*view.s, 0, 6.2832);
+    ctx.strokeStyle = 'rgba(' + rg.col[0] + ',' + rg.col[1] + ',' + rg.col[2] + ',' + rg.a + ')';
+    ctx.lineWidth = 1.3; ctx.stroke();
+  }
+
+  // 标注
+  var base = Math.max(10.5, Math.min(13, W*0.013));
+  var ctr = P([0,0,0]);
+  for (i=0;i<A.anchors.length;i++){
+    var an = A.anchors[i], ap = P(an.p);
+    var dx = ap.x-ctr.x, dy = ap.y-ctr.y, dl = Math.hypot(dx,dy)||1;
+    var ux = dx/dl, uy = dy/dl;
+    var bw = ctx.measureText(an.text).width;
+    ctx.font = '600 ' + base + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    bw = ctx.measureText(an.text).width;
+    var hasSub = !!an.sub;
+    var sw = 0;
+    if (hasSub){ ctx.font = '500 ' + (base-1.2) + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif'; sw = ctx.measureText(an.sub).width; }
+    var wBox = Math.max(bw, sw) + 18;
+    var hBox = hasSub ? base + base - 2 : base + 10;
+    var off = 44 + wBox*0.18;
+    var bx = ap.x + ux*off - wBox/2;
+    var by = ap.y + uy*off - hBox/2;
+    bx = Math.max(6, Math.min(W - wBox - 6, bx));
+    by = Math.max(6, Math.min(H - hBox - 6, by));
+
+    ctx.strokeStyle = 'rgba(168,97,60,.42)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(ap.x, ap.y); ctx.lineTo(ap.x+ux*off*0.92, ap.y+uy*off*0.92); ctx.stroke();
+    ctx.beginPath(); ctx.arc(ap.x, ap.y, 2.4, 0, 6.2832);
+    ctx.fillStyle = 'rgba(168,97,60,.9)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(ap.x, ap.y, 5.2, 0, 6.2832);
+    ctx.strokeStyle = 'rgba(168,97,60,.28)'; ctx.stroke();
+
+    ctx.save();
+    ctx.shadowColor='rgba(90,70,45,.13)'; ctx.shadowBlur=8; ctx.shadowOffsetY=2;
+    rrect(bx, by, wBox, hBox, 7);
+    ctx.fillStyle='rgba(255,253,248,.93)'; ctx.fill();
+    ctx.restore();
+    rrect(bx, by, wBox, hBox, 7);
+    ctx.strokeStyle='rgba(206,192,172,.8)'; ctx.lineWidth=1; ctx.stroke();
+
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle='#221f1b';
+    ctx.font='600 ' + base + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    if (hasSub){
+      ctx.fillText(an.text, bx+wBox/2, by + hBox*0.34);
+      ctx.fillStyle='#8c8275';
+      ctx.font='500 ' + (base-1.2) + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText(an.sub, bx+wBox/2, by + hBox*0.72);
+    } else {
+      ctx.fillText(an.text, bx+wBox/2, by + hBox/2);
+    }
+    ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  }
+}
+function rrect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
+}
+
+/* ================= 交互 ================= */
+function resize(){
+  var r = sceneEl.getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio||1);
+  W = r.width; H = r.height;
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+}
+
+var tabsEl = document.getElementById('tabs');
+var infoEl = document.getElementById('info');
+var pnameEl = document.getElementById('pname');
+var pposEl = document.getElementById('ppos');
+
+function buildTabs(){
+  var last='';
+  SCENES.forEach(function(s,i){
+    if (s.grp!==last){ var g=document.createElement('div'); g.className='grp'; g.textContent=s.grp; tabsEl.appendChild(g); last=s.grp; }
+    var b=document.createElement('button');
+    b.className='tab';
+    b.innerHTML='<span class="idx">'+(i<9?'0':'')+(i+1)+'</span><span>'+s.name+'</span>';
+    b.onclick=function(){ if(st.i!==i){ st.i=i; render(i); } };
+    tabsEl.appendChild(b);
+  });
+}
+
+function render(i){
+  var s = SCENES[i];
+  var all = tabsEl.querySelectorAll('.tab');
+  for (var k=0;k<all.length;k++) all[k].classList.toggle('on', k===i);
+  var side = document.querySelector('.side'), on = all[i];
+  if (on && side){
+    if (window.innerWidth > 900){
+      side.scrollTo({top: Math.max(0, on.offsetTop - side.clientHeight/2 + on.offsetHeight/2), behavior:'smooth'});
+    } else {
+      var tb = document.querySelector('.tabs');
+      if (tb) tb.scrollTo({left: Math.max(0, on.offsetLeft - tb.clientWidth/2 + on.offsetWidth/2), behavior:'smooth'});
+    }
+  }
+  pnameEl.textContent = s.title;
+  pposEl.textContent = (i<9?'0':'') + (i+1) + ' / ' + SCENES.length;
+  var h = '<ul>';
+  s.points.forEach(function(p){ h += '<li>' + p + '</li>'; });
+  h += '</ul><div class="link"><em>联系</em>　' + s.link + '</div>';
+  infoEl.innerHTML = h;
+  st.yaw = (s.yaw===undefined? -0.55 : s.yaw);
+  st.pitch = (s.pitch===undefined? 0.42 : s.pitch);
+  st.zoom = 1;
+  view.ready = false;
+  st.time = 0;
+}
+
+cv.addEventListener('pointerdown', function(e){
+  st.drag=true; st.lx=e.clientX; st.ly=e.clientY; st.idle=0;
+  cv.classList.add('drag'); cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', function(e){
+  if (!st.drag) return;
+  st.yaw += (e.clientX-st.lx)*0.007;
+  st.pitch = Math.max(-0.2, Math.min(1.2, st.pitch + (e.clientY-st.ly)*0.005));
+  st.lx=e.clientX; st.ly=e.clientY; st.idle=0;
+});
+['pointerup','pointercancel'].forEach(function(ev){
+  cv.addEventListener(ev, function(){ st.drag=false; cv.classList.remove('drag'); });
+});
+cv.addEventListener('wheel', function(e){
+  e.preventDefault();
+  st.zoom = Math.max(.6, Math.min(2.2, st.zoom * Math.exp(e.deltaY*0.0011)));
+}, {passive:false});
+
+var btnPlay=document.getElementById('btnPlay'), btnSpin=document.getElementById('btnSpin'), btnReset=document.getElementById('btnReset');
+btnPlay.onclick=function(){
+  st.playing=!st.playing;
+  btnPlay.classList.toggle('off', !st.playing);
+  btnPlay.innerHTML='<span class="dot"></span>'+(st.playing?'暂停':'播放');
+};
+btnSpin.onclick=function(){ st.spin=!st.spin; btnSpin.classList.toggle('off', !st.spin); };
+btnReset.onclick=function(){ var sc=SCENES[st.i]; st.yaw=(sc.yaw===undefined?-0.55:sc.yaw); st.pitch=(sc.pitch===undefined?0.42:sc.pitch); st.zoom=1; };
+if (window.matchMedia('(prefers-reduced-motion: reduce)').matches){ st.spin=false; btnSpin.classList.add('off'); }
+
+var prev=0;
+function loop(tt){
+  var dt = prev ? Math.min(.05,(tt-prev)/1000) : .016;
+  prev = tt;
+  if (st.playing) st.time += dt;
+  st.idle += dt;
+  if (st.spin && !st.drag && st.idle>3) st.yaw += dt*0.05;
+  draw();
+  requestAnimationFrame(loop);
+}
+
+buildTabs();
+resize();
+var mh=(location.hash||'').match(/s=(\d+)/);
+if (mh){ var n0=parseInt(mh[1],10)-1; if (n0>=0&&n0<SCENES.length) st.i=n0; }
+render(st.i);
+window.addEventListener('resize', function(){ resize(); draw(); });
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
