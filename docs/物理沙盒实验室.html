@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f0e6">
+<title>物理沙盒实验室</title>
+<style>
+:root{--card:#fffdf8;--ink:#221f1b;--ink-2:#5b5246;--muted:#8c8275;--faint:#a89a84;
+  --line:#ded5c6;--line-2:#eae2d4;--accent:#b65a30;--accent-soft:#f7e7db;--olive:#7c8a53;--plum:#8a6d8f;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{min-height:100vh;color:var(--ink);overflow-x:hidden;
+  background:radial-gradient(120% 90% at 50% -14%, #fdfaf4 0%, #f5f0e6 52%, #eee6d6 100%);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;font-size:15px;line-height:1.55}
+::selection{background:var(--accent-soft)}
+.grain{position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:radial-gradient(circle at 1px 1px, rgba(120,100,70,.05) 1px, transparent 0);background-size:20px 20px}
+.page{position:relative;z-index:1;max-width:1340px;margin:0 auto;padding:22px 20px 34px}
+h1{margin:0;font-size:22px;font-weight:600;letter-spacing:.16em}
+.sub{margin:5px 0 0;font-size:12px;color:var(--muted);letter-spacing:.06em}
+.rule{height:1px;margin-top:12px;background:linear-gradient(to right,var(--accent),var(--line-2) 42%,rgba(234,226,212,0) 94%)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;margin-top:12px;align-items:start}
+.stage{position:relative;border-radius:16px;overflow:hidden;
+  background-image:radial-gradient(circle at 1px 1px, rgba(120,100,70,.05) 1px, transparent 0),
+    radial-gradient(120% 120% at 32% 0%, #fffdf7 0%, #f8f2e7 46%, #efe6d6 100%);
+  background-size:22px 22px, 100% 100%;
+  border:1px solid var(--line);box-shadow:0 18px 44px -30px rgba(90,66,40,.5),inset 0 1px 0 #fff;touch-action:none}
+canvas{display:block;width:100%;cursor:crosshair}
+.tools{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:7px;align-items:center}
+.tool{display:inline-flex;align-items:center;gap:4px;padding:5px 8px;border-radius:7px;border:1px solid var(--line);
+  background:rgba(255,253,248,.85);color:var(--ink-2);font:inherit;font-size:11.5px;cursor:pointer;transition:.16s}
+.tool:hover{border-color:var(--faint)}
+.tool.on{background:var(--accent);border-color:var(--accent);color:#fff8f2}
+.tool .ic{width:11px;height:11px;border:1.5px solid currentColor;display:inline-block;border-radius:3px;opacity:.75}
+.tool .ic.round{border-radius:50%}
+.tool .ic.spring{height:6px;border:0;border-top:2px dashed currentColor;border-radius:0;width:14px}
+.tool .ic.rope{height:6px;border:0;border-top:2px solid currentColor;border-radius:0;width:14px}
+.tool .ic.anchor{border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
+.tool .ic.belt{height:8px;border:0;border-top:2px solid currentColor;border-bottom:2px solid currentColor;border-radius:5px;width:15px}
+.tool .ic.elev{border:0;border-bottom:2px solid currentColor;height:8px;width:13px;border-radius:0}
+.sep{width:1px;height:18px;background:var(--line);margin:0 2px}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:7px;font-size:11.5px;color:var(--muted)}
+.bar label{display:inline-flex;align-items:center;gap:4px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:16px;width:74px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p,50%), #e2d8c6 var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;border-radius:50%;
+  background:var(--card);border:1.5px solid var(--accent)}
+.side{display:flex;flex-direction:column;gap:9px;max-height:calc(100vh - 40px);overflow-y:auto;padding-right:2px}
+.card{background:rgba(255,253,248,.78);border:1px solid var(--line);border-radius:11px;padding:10px 11px;
+  box-shadow:0 10px 30px -28px rgba(90,66,justify-content:space-between;align-items:baseline;font-size:12px;color:var(--muted);padding:2px 0}
+.rd b{font-size:13px;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:var(--card);
+  font:inherit;font-size:11.5px;color:var(--muted);cursor:pointer;transition:.16s}
+.chip:hover{color:var(--ink);border-color:var(--faint)}
+.chip.danger{border-color:#dcc3b8;color:#a8563a}
+.vecrow{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);padding:2px 0}
+.vecrow i{width:16px;height:3px;border-radius:2px;display:inline-block}
+.tip{margin-top:10px;font-size:11.5px;color:var(--faint);line-height:1.7}
+.graphwrap{margin-top:12px}
+.graphwrap canvas{width:100%;height:132px;border-radius:10px;background:rgba(255,253,248,.8);border:1px solid var(--line-2)}
+.hud{position:absolute;left:12px;top:10px;font-size:11.5px;color:var(--faint);letter-spacing:.05em;pointer-events:none}
+.hud b{color:var(--ink-2)}
+@media (max-width:1000px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .side{order:2}
+}
+@media (max-width:620px){
+  .page{padding:20px 12px 36px}
+  h1{font-size:19px;letter-spacing:.1em}
+  .tool{padding:6px 9px;font-size:11.5px}
+  input[type=range]{width:74px}
+}
+</style>
+</head>
+<body>
+<div class="grain"></div>
+<div class="page">
+  <div class="top">
+    <div>
+      <h1>物理沙盒实验室</h1>
+      <p class="sub">自己搭装置 · 实时模拟 · 看速度与受力</p>
+    </div>
+  </div>
+  <div class="rule"></div>
+
+  <div class="layout">
+    <div>
+      <div class="tools" id="tools">
+        <button class="tool on" data-t="select"><span class="ic"></span>选择</button>
+        <button class="tool" data-t="box"><span class="ic"></span>方块</button>
+        <button class="tool" data-t="ball"><span class="ic round"></span>小球</button>
+        <button class="tool" data-t="spring"><span class="ic spring"></span>弹簧</button>
+        <button class="tool" data-t="rope"><span class="ic rope"></span>绳子</button>
+        <button class="tool" data-t="anchor"><span class="ic anchor"></span>固定点</button>
+        <div class="sep"></div>
+        <button class="tool" id="btnPlay">暂停</button>
+        <button class="tool" id="btnStep">单步</button>
+        <button class="tool" id="btnClear">清空</button>
+        <button class="tool" id="btnSample">示例</button>
+      </div>
+
+      <div class="stage" id="stage">
+        <canvas id="cv"></canvas>
+        <div class="hud" id="hud"></div>
+      </div>
+
+      <div class="bar">
+        <label>重力 g <input type="range" id="rG" min="0" max="20" step="0.5" value="9.8"><span id="oG">9.8 m/s²</span></label>
+        <label>阻尼 <input type="range" id="rDamp" min="0.9" max="1" step="0.001" value="0.999"><span id="oDamp">0.999</span></label>
+        <label>时间 <input type="range" id="rSpeed" min="0.2" max="2" step="0.1" value="1"><span id="oSpeed">1.0×</span></label>
+        <label><input type="checkbox" id="cbVel" checked> 速度矢量</label>
+        <label><input type="checkbox" id="cbForce" checked> 受力矢量</label>
+        <label><input type="checkbox" id="cbTrail"> 运动轨迹</label>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <h3>选中物体</h3>
+        <div id="selInfo" style="min-height:60px"></div>
+        <div class="vecrow" style="margin-top:6px"><i style="background:#7c8a53"></i>速度 v　<i style="background:#b65a30"></i>合力 F　<i style="background:#8a6d8f"></i>重力 mg</div>
+      </div>
+      <div class="card">
+        <h3>实时曲线（选中物体）</h3>
+        <div class="graphwrap"><canvas id="graph" width="520" height="264"></canvas></div>
+        <div class="vecrow" style="margin-top:6px"><i style="background:#7c8a53"></i>v (m/s)　<i style="background:#b65a30"></i>a (m/s²)</div>
+      </div>
+      <div class="card">
+        <h3>操作</h3>
+        <div class="chips">
+          <button class="chip" id="btnSave">保存场景</button>
+          <button class="chip" id="btnLoad">读取场景</button>
+          <button class="chip danger" id="btnDel">删除选中</button>
+        </div>
+        <div class="tip">
+          选工具后在画布上拖拽即可放置；弹簧/绳子：先点第一个物体，再点第二个（或固定点）。<br>
+          拖动方块或小球可以移动它，按 Delete 删除。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/* ================= 世界与物理 ================= */
+var LW = 1000, LH = 640, PPM = 46;
+var GROUND = LH - 78;
+var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+var stageEl = document.getElementById('stage');
+var gcv = document.getElementById('graph'), gctx = gcv.getContext('2d');
+var scale = 1;
+
+var S = {
+  playing: true, g: 9.8, damp: 0.999, speed: 1,
+  tool: 'select', sel: null, drag: null, drawStart: null, pending: null,
+  showVel: true, showForce: true, trail: false
+};
+
+var world = { bodies: [], cons: [], nextId: 1, t: 0 };
+
+var COL = {
+  box: '#e9d3b2', boxEdge: '#c9a878',
+  ball: '#c2703f', ballEdge: '#a85a30',
+  anchor: '#8a6d8f',
+  spring: '#8a6d8f', rope: '#8a6d8f',
+  vel: '#7c8a53', force: '#b65a30', grav: '#a89a84', contact: '#8a6d8f'
+};
+
+/* ---------- 构造 ---------- */
+function mkP(x, y, im){ return { x: x, y: y, px: x, py: y, im: im }; }
+
+function addBox(cx, cy, w, h, m, ang){
+  ang = ang || 0;
+  var c = Math.cos(ang), s = Math.sin(ang);
+  var hw = w/2, hh = h/2, im = 4/Math.max(0.1, m);
+  var cs = [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]];
+  var pts = cs.map(function(cn){
+    return mkP(cx + cn[0]*c - cn[1]*s, cy + cn[0]*s + cn[1]*c, im);
+  });
+  var b = { id: world.nextId++, type:'box', pts: pts, w: w, h: h, m: m, ang: ang,
+            color: COL.box, rest: 0.02, name: '方块' };
+  b.rigid = [[0,1],[1,2],[2,3],[3,0],[0,2],[1,3]].map(function(e){
+    return { a:{ b:b, i:e[0] }, c:{ b:b, i:e[1] }, len: dist(pts[e[0]], pts[e[1]]), k: 1 };
+  });
+  world.bodies.push(b);
+  return b;
+}
+function addBall(x, y, r, m){
+  var b = { id: world.nextId++, type:'ball', pts: [ mkP(x, y, 1/Math.max(0.05, m)) ],
+            r: r, m: m, color: COL.ball, rest: 0.32, name: '小球' };
+  world.bodies.push(b);
+  return b;
+}
+function addAnchor(x, y){
+  var b = { id: world.nextId++, type:'anchor', pts: [ mkP(x, y, 0) ], r: 7, m: 0, color: COL.anchor, name:'固定点' };
+  world.bodies.push(b);
+  return b;
+}
+function dist(a, b){ return Math.hypot(b.x-a.x, b.y-a.y); }
+
+function nearestPt(body, x, y){
+  var best = 0, bd = 1e9;
+  body.pts.forEach(function(p, i){
+    var d = Math.hypot(p.x-x, p.y-y);
+    if (d < bd){ bd = d; best = i; }
+  });
+  return best;
+}
+function addSpring(b1, b2, kind){
+  var i1 = nearestPt(b1, centerOf(b1).x, centerOf(b1).y);
+  var i2 = nearestPt(b2, centerOf(b2).x, centerOf(b2).y);
+  var L = dist(b1.pts[i1], b2.pts[i2]);
+  var c = {
+    kind: kind, a: { b:b1, i:i1 }, d: { b:b2, i:i2 },
+    len: L, rest: kind === 'rope' ? L : Math.max(20, L*0.55),
+    k: kind === 'spring' ? 0.22 : 1
+  };
+  world.cons.push(c);
+  return c;
+}
+
+function centerOf(b){
+  var x=0, y=0, n=b.pts.length;
+  b.pts.forEach(function(p){ x+=p.x; y+=p.y; });
+  return { x: x/n, y: y/n };
+}
+function velOf(b){
+  if (b.pts.length === 1) return { x: b.pts[0].x - b.pts[0].px, y: b.pts[0].y - b.pts[0].py };
+  var c = centerOf(b), px = 0, py = 0;
+  b.pts.forEach(function(p){ px += p.px; py += p.py; });
+  return { x: c.x - px/b.pts.length, y: c.y - py/b.pts.length };
+}
+function angOf(b){
+  if (b.type !== 'box') return 0;
+  return Math.atan2(b.pts[1].y - b.pts[0].y, b.pts[1].x - b.pts[0].x);
+}
+
+/* ---------- 求解 ---------- */
+function solvePair(a, b, rest, k){
+  var dx = b.x - a.x, dy = b.y - a.y;
+  var d = Math.hypot(dx, dy) || 0.0001;
+  var sum = a.im + b.im;
+  if (sum === 0) return;
+  var diff = (d - rest) / d * k;
+  a.x += dx * diff * (a.im / sum);
+  a.y += dy * diff * (a.im / sum);
+  b.x -= dx * diff * (b.im / sum);
+  b.y -= dy * diff * (b.im / sum);
+}
+
+function stepPhysics(dt){
+  var g = S.g * PPM;
+  var i, b, p;
+
+  for (i = 0; i < world.bodies.length; i++){
+    b = world.bodies[i];
+    for (var j = 0; j < b.pts.length; j++){
+      p = b.pts[j];
+      if (p.im === 0) continue;
+      var vx = (p.x - p.px) * S.damp, vy = (p.y - p.py) * S.damp;
+      p.px = p.x; p.py = p.y;
+      p.x += vx; p.y += vy + g * dt * dt;
+    }
+  }
+
+  for (var it = 0; it < 8; it++){
+    for (i = 0; i < world.bodies.length; i++){
+      b = world.bodies[i];
+      if (b.rigid) for (var k2 = 0; k2 < b.rigid.length; k2++){
+        var r = b.rigid[k2];
+        solvePair(r.a.b.pts[r.a.i], r.c.b.pts[r.c.i], r.len, 1);
+      }
+    }
+    for (i = 0; i < world.cons.length; i++){
+      var c = world.cons[i];
+      var pa = c.a.b.pts[c.a.i], pd = c.d.b.pts[c.d.i];
+      if (c.kind === 'spring'){
+        solvePair(pa, pd, c.rest, c.k);
+      } else {
+        var dd = Math.hypot(pd.x-pa.x, pd.y-pa.y);
+        if (dd > c.len) solvePair(pa, pd, c.len, 1);
+      }
+    }
+  }
+
+  collideAll();
+  constrainWorld();
+}
+
+function collideAll(){
+  var B = world.bodies, i, j, k;
+  for (i = 0; i < B.length; i++){
+    var A = B[i];
+    if (A.pts[0].im === 0) continue;
+    for (j = 0; j < B.length; j++){
+      if (i === j) continue;
+      var C = B[j];
+      if (C.type === 'anchor') continue;
+      if (C.type === 'ball'){
+        var p0 = A.pts[0];
+        for (k = 0; k < A.pts.length; k++){
+          var q = A.pts[k];
+          var dx = q.x - C.pts[0].x, dy = q.y - C.pts[0].y;
+          var d = Math.hypot(dx, dy) || 0.001;
+          var minD = C.r + (A.type === 'ball' && k === 0 ? A.r : 3);
+          if (d < minD){
+            var push = (minD - d) / d;
+            var sA = q.im, sC = C.pts[0].im, ssum = sA + sC || 1;
+            q.x += dx * push * (sA/ssum); q.y += dy * push * (sA/ssum);
+            C.pts[0].x -= dx * push * (sC/ssum); C.pts[0].y -= dy * push * (sC/ssum);
+          }
+        }
+      } else if (C.type === 'box'){
+        for (k = 0; k < A.pts.length; k++){
+          var pt = A.pts[k];
+          var loc = toLocal(pt.x, pt.y, C);
+          var hw = C.w/2, hh = C.h/2;
+          if (Math.abs(loc.x) < hw && Math.abs(loc.y) < hh){
+            var dxa = hw - Math.abs(loc.x), dya = hh - Math.abs(loc.y);
+            var nx, ny;
+            if (dxa < dya){ nx = Math.sign(loc.x) || 1; ny = 0; var pen = dxa; }
+            else { nx = 0; ny = Math.sign(loc.y) || 1; var pen = dya; }
+            var ca = Math.cos(C.ang), sa = Math.sin(C.ang);
+            var wx = nx*ca - ny*sa, wy = nx*sa + ny*ca;
+            var sA2 = pt.im, sC2 = C.pts[0].im, ss = sA2 + sC2 || 1;
+            pt.x += wx * pen * (sA2/ss); pt.y += wy * pen * (sA2/ss);
+            for (var m2 = 0; m2 < C.pts.length; m2++){
+              C.pts[m2].x -= wx * pen * (sC2/ss) / C.pts.length;
+              C.pts[m2].y -= wy * pen * (sC2/ss) / C.pts.length;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+function toLocal(x, y, b){
+  var c = centerOf(b), ca = Math.cos(-b.ang), sa = Math.sin(-b.ang);
+  var dx = x - c.x, dy = y - c.y;
+  return { x: dx*ca - dy*sa, y: dx*sa + dy*ca };
+}
+
+function constrainWorld(){
+  var i, j, b, p;
+  for (i = 0; i < world.bodies.length; i++){
+    b = world.bodies[i];
+    for (j = 0; j < b.pts.length; j++){
+      p = b.pts[j];
+      if (p.im === 0) continue;
+      if (p.y > GROUND){
+        var vy = p.y - p.py, vx = p.x - p.px;
+        p.y = GROUND;
+        p.py = p.y + vy * (b.rest || 0);
+        p.px = p.x - vx * 0.72;
+      }
+      if (p.x < 8){ p.x = 8; p.px = p.x + (p.px - p.x) * 0.5; }
+      if (p.x > LW-8){ p.x = LW-8; p.px = p.x + (p.px - p.x) * 0.5; }
+    }
+  }
+}
+
+/* ---------- 每帧 ---------- */
+var acc = 0, lastT = 0, fixDt = 1/120;
+var samples = [];
+function loop(ts){
+  if (!lastT) lastT = ts;
+  var dt = Math.min(0.05, (ts - lastT) / 1000);
+  lastT = ts;
+  if (S.playing){
+    acc += dt * S.speed;
+    var guard = 0;
+    while (acc >= fixDt && guard < 12){ stepPhysics(fixDt); acc -= fixDt; world.t += fixDt; guard++; }
+    recordSample(dt);
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function recordSample(dt){
+  var b = S.sel;
+  if (!b || b.type === 'anchor') return;
+  var v = velOf(b), a = accelOf(b);
+  samples.push({ t: world.t, v: Math.hypot(v.x, v.y)/PPM, a: Math.hypot(a.x, a.y)/PPM });
+  if (samples.length > 900) samples.shift();
+}
+
+var prevVel = {};
+function accelOf(b){
+  var v = velOf(b);
+  var pv = prevVel[b.id];
+  var a = { x: 0, y: 0 };
+  if (pv){
+    a.x = (v.x - pv.x) / (fixDt * 1000) * 1000;
+    a.y = (v.y - pv.y) / (fixDt * 1000) * 1000;
+  }
+  prevVel[b.id] = { x: v.x, y: v.y };
+  return { x: a.x / (1000/1000), y: a.y };
+}
+</script>
+<script>
+/* ================= 绘制 ================= */
+function resize(){
+  var w = stageEl.clientWidth;
+  scale = w / LW;
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(LH * scale * dpr);
+  cv.style.height = (LH * scale) + 'px';
+  cv._dpr = dpr;
+  gcv.width = 520; gcv.height = 264;
+}
+
+function draw(){
+  var dpr = cv._dpr || 1;
+  ctx.setTransform(scale*dpr, 0, 0, scale*dpr, 0, 0);
+  ctx.clearRect(0, 0, LW, LH);
+
+  // 地面
+  ctx.strokeStyle = '#cbbfa8'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.lineTo(LW, GROUND); ctx.stroke();
+  ctx.strokeStyle = 'rgba(203,191,168,.55)'; ctx.lineWidth = 1;
+  for (var x = 0; x < LW; x += 14){
+    ctx.beginPath(); ctx.moveTo(x, GROUND); ctx.lineTo(x - 11, GROUND + 13); ctx.stroke();
+  }
+  // 米尺
+  ctx.fillStyle = '#b8ab96'; ctx.font = '11px -apple-system,"PingFang SC",sans-serif';
+  for (var m = 0; m <= 20; m++){
+    var px = m * PPM;
+    if (px > LW) break;
+    ctx.fillRect(px, GROUND + 20, 1, m % 5 === 0 ? 8 : 4);
+    if (m % 5 === 0) ctx.fillText(m + 'm', px + 3, GROUND + 38);
+  }
+
+  // 约束
+  world.cons.forEach(function(c){
+    var pa = c.a.b.pts[c.a.i], pd = c.d.b.pts[c.d.i];
+    drawLink(pa, pd, c.kind === 'spring');
+  });
+
+  // 物体
+  world.bodies.forEach(function(b){
+    if (b.trail && b.trail.length > 1){
+      ctx.beginPath();
+      b.trail.forEach(function(p, i){ if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+      ctx.strokeStyle = 'rgba(182,90,48,.28)'; ctx.lineWidth = 1.6; ctx.stroke();
+    }
+    drawBody(b, b === S.sel);
+  });
+
+  // 正在连接
+  if (S.pending && S.mouse){
+    var p0 = centerOf(S.pending);
+    ctx.setLineDash([6,6]);
+    ctx.strokeStyle = 'rgba(138,109,143,.7)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(S.mouse.x, S.mouse.y); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // 正在创建
+  if (S.drawStart && S.mouse){
+    ctx.setLineDash([5,5]); ctx.strokeStyle = 'rgba(182,90,48,.6)'; ctx.lineWidth = 1.4;
+    if (S.tool === 'ball'){
+      var r = Math.hypot(S.mouse.x-S.drawStart.x, S.mouse.y-S.drawStart.y);
+      ctx.beginPath(); ctx.arc(S.drawStart.x, S.drawStart.y, r, 0, 6.2832); ctx.stroke();
+    } else {
+      ctx.strokeRect(Math.min(S.drawStart.x,S.mouse.x), Math.min(S.drawStart.y,S.mouse.y),
+                     Math.abs(S.mouse.x-S.drawStart.x), Math.abs(S.mouse.y-S.drawStart.y));
+    }
+    ctx.setLineDash([]);
+  }
+
+  drawVectors();
+  drawHud();
+}
+
+function drawBody(b, selected){
+  var ang = angOf(b);
+  if (b.type === 'box'){
+    ctx.beginPath();
+    ctx.moveTo(b.pts[0].x, b.pts[0].y);
+    for (var i=1;i<4;i++) ctx.lineTo(b.pts[i].x, b.pts[i].y);
+    ctx.closePath();
+    ctx.fillStyle = b.color; ctx.fill();
+    ctx.strokeStyle = selected ? '#b65a30' : COL.boxEdge;
+    ctx.lineWidth = selected ? 2.4 : 1.6; ctx.stroke();
+    // 质心
+    var c = centerOf(b);
+    ctx.beginPath(); ctx.arc(c.x, c.y, 3, 0, 6.2832);
+    ctx.fillStyle = 'rgba(120,96,70,.5)'; ctx.fill();
+  } else if (b.type === 'ball'){
+    var p = b.pts[0];
+    var gr = ctx.createRadialGradient(p.x - b.r*0.35, p.y - b.r*0.4, b.r*0.15, p.x, p.y, b.r);
+    gr.addColorStop(0, '#d99a6c'); gr.addColorStop(1, b.color);
+    ctx.beginPath(); ctx.arc(p.x, p.y, b.r, 0, 6.2832);
+    ctx.fillStyle = gr; ctx.fill();
+    ctx.strokeStyle = selected ? '#b65a30' : COL.ballEdge;
+    ctx.lineWidth = selected ? 2.4 : 1.4; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(ang)*b.r, p.y + Math.sin(ang)*b.r);
+    ctx.strokeStyle = 'rgba(120,60,30,.35)'; ctx.lineWidth = 1.2; ctx.stroke();
+  } else if (b.type === 'anchor'){
+    var q = b.pts[0];
+    ctx.beginPath();
+    ctx.moveTo(q.x, q.y - 12); ctx.lineTo(q.x + 11, q.y); ctx.lineTo(q.x, q.y + 12); ctx.lineTo(q.x - 11, q.y);
+    ctx.closePath();
+    ctx.fillStyle = selected ? '#8a6d8f' : 'rgba(138,109,143,.85)'; ctx.fill();
+    ctx.strokeStyle = '#6f5575'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.beginPath(); ctx.arc(q.x, q.y, 3, 0, 6.2832); ctx.fillStyle = '#fffdf8'; ctx.fill();
+  }
+}
+
+function drawLink(a, b, isSpring){
+  var dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+  var ux = dx/L, uy = dy/L, nx = -uy, ny = ux;
+  if (isSpring){
+    var coils = 10, amp = Math.min(9, L * 0.06);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    for (var i = 1; i <= coils; i++){
+      var t = i / (coils + 1);
+      var sgn = i % 2 ? 1 : -1;
+      ctx.lineTo(a.x + ux*L*t + nx*amp*sgn, a.y + uy*L*t + ny*amp*sgn);
+    }
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = COL.spring; ctx.lineWidth = 2; ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    var mx = (a.x+b.x)/2 + nx*Math.min(10, L*0.05), my = (a.y+b.y)/2 + ny*Math.min(10, L*0.05);
+    ctx.quadraticCurveTo(mx, my, b.x, b.y);
+    ctx.strokeStyle = 'rgba(138,109,143,.85)'; ctx.lineWidth = 1.8; ctx.stroke();
+  }
+}
+
+function arrow(x, y, dx, dy, color, label, dash){
+  var L = Math.hypot(dx, dy);
+  if (L < 6) return;
+  ctx.save();
+  if (dash) ctx.setLineDash([5,4]);
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx, y + dy); ctx.stroke();
+  var ux = dx/L, uy = dy/L;
+  ctx.beginPath();
+  ctx.moveTo(x + dx, y + dy);
+  ctx.lineTo(x + dx - ux*10 - uy*5, y + dy - uy*10 + ux*5);
+  ctx.lineTo(x + dx - ux*10 + uy*5, y + dy - uy*10 - ux*5);
+  ctx.closePath(); ctx.fill();
+  if (label){
+    ctx.font = '600 12px -apple-system,"PingFang SC",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + dx + ux*16, y + dy + uy*16);
+  }
+  ctx.restore();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+
+function drawVectors(){
+  world.bodies.forEach(function(b){
+    if (b.type === 'anchor') return;
+    var c = centerOf(b);
+    var v = velOf(b);
+    var vx = v.x / fixDt / PPM, vy = v.y / fixDt / PPM;   // m/s
+    var sp = Math.hypot(vx, vy);
+    if (S.showVel && sp > 0.05){
+      var k = 16;
+      arrow(c.x, c.y, vx*k, vy*k, COL.vel, b === S.sel ? sp.toFixed(1)+' m/s' : '');
+    }
+  });
+
+  var b = S.sel;
+  if (!b || b.type === 'anchor' || !S.showForce) return;
+  var c2 = centerOf(b);
+  var f = forcesOf(b);
+  var mg = { x: 0, y: b.m * S.g };
+  var sc = 9;
+  arrow(c2.x, c2.y, mg.x*sc, mg.y*sc, 'rgba(168,154,132,.9)', '', true);
+  var ox = c2.x + mg.x*sc, oy = c2.y + mg.y*sc;
+  var fo = { x: f.net.x - mg.x, y: f.net.y - mg.y };
+  if (Math.hypot(fo.x, fo.y) * sc > 5)
+    arrow(ox, oy, fo.x*sc, fo.y*sc, COL.contact, '其余力');
+  if (Math.hypot(f.net.x, f.net.y) * sc > 5)
+    arrow(c2.x, c2.y, f.net.x*sc, f.net.y*sc, COL.force, '合力', true);
+}
+
+function forcesOf(b){
+  var a = accelOf(b);
+  return { net: { x: b.m * a.x, y: b.m * a.y }, a: a };
+}
+
+function drawHud(){
+  var t = world.t.toFixed(2);
+  var n = world.bodies.length, c = world.cons.length;
+  document.getElementById('hud').innerHTML =
+    't = <b>' + t + ' s</b>　物体 <b>' + n + '</b>　连接 <b>' + c + '</b>';
+}
+
+/* ================= 选中信息 ================= */
+function updateInspector(){
+  var el = document.getElementById('selInfo');
+  var b = S.sel;
+  if (!b){
+    el.innerHTML = '<div class="rd"><span>未选中</span><b>点一下物体</b></div>';
+    return;
+  }
+  if (b.type === 'anchor'){
+    el.innerHTML = '<div class="rd"><span>固定点</span><b>静止</b></div>' +
+      '<div class="rd"><span>位置</span><b>' + (centerOf(b).x/PPM).toFixed(2) + ', ' + ((LH-centerOf(b).y)/PPM).toFixed(2) + ' m</b></div>';
+    return;
+  }
+  var v = velOf(b), a = accelOf(b), c = centerOf(b);
+  var sp = Math.hypot(v.x, v.y) / fixDt / PPM;
+  var am = Math.hypot(a.x, a.y);
+  var F = b.m * am;
+  var KE = 0.5 * b.m * sp * sp;
+  el.innerHTML =
+    '<div class="rd"><span>类型</span><b>' + (b.type === 'box' ? '方块' : '小球') + '</b></div>' +
+    '<div class="rd"><span>质量 m</span><b>' + b.m.toFixed(2) + ' kg</b></div>' +
+    '<div class="rd"><span>速度 v</span><b>' + sp.toFixed(2) + ' m/s</b></div>' +
+    '<div class="rd"><span>加速度 a</span><b>' + am.toFixed(2) + ' m/s²</b></div>' +
+    '<div class="rd"><span>合力 F</span><b>' + F.toFixed(1) + ' N</b></div>' +
+    '<div class="rd"><span>动能 Ek</span><b>' + KE.toFixed(2) + ' J</b></div>';
+}
+
+/* ================= 曲线 ================= */
+function drawGraph(){
+  var w = 520, h = 264;
+  gctx.clearRect(0, 0, w, h);
+  gctx.fillStyle = 'rgba(255,253,248,.9)'; gctx.fillRect(0, 0, w, h);
+  var pad = 26;
+  var n = samples.length;
+  if (n < 2) return;
+  var maxV = 1, maxA = 1;
+  samples.forEach(function(s){ if (s.v > maxV) maxV = s.v; if (s.a > maxA) maxA = s.a; });
+  var t0 = samples[0].t, t1 = samples[n-1].t || 1;
+  function X(t){ return pad + (t - t0) / Math.max(0.001, t1 - t0) * (w - pad - 10); }
+  function Yv(v){ return h - pad - v / maxV * (h - pad - 16); }
+  function Ya(a){ return h - pad - a / maxA * (h - pad - 16); }
+
+  gctx.strokeStyle = 'rgba(222,213,198,.8)'; gctx.lineWidth = 1;
+  for (var i = 0; i <= 4; i++){
+    var y = 16 + i * (h - pad - 16) / 4;
+    gctx.beginPath(); gctx.moveTo(pad, y); gctx.lineTo(w - 10, y); gctx.stroke();
+  }
+  gctx.beginPath();
+  samples.forEach(function(s, i){ if (i) gctx.lineTo(X(s.t), Yv(s.v)); else gctx.moveTo(X(s.t), Yv(s.v)); });
+  gctx.strokeStyle = COL.vel; gctx.lineWidth = 2; gctx.stroke();
+  gctx.beginPath();
+  samples.forEach(function(s, i){ if (i) gctx.lineTo(X(s.t), Ya(s.a)); else gctx.moveTo(X(s.t), Ya(s.a)); });
+  gctx.strokeStyle = COL.force; gctx.lineWidth = 1.8; gctx.stroke();
+
+  gctx.fillStyle = '#8c8275'; gctx.font = '11px -apple-system,sans-serif';
+  gctx.fillText('v 峰值 ' + maxV.toFixed(1) + ' m/s', pad + 2, 12);
+  gctx.textAlign = 'right';
+  gctx.fillText('a 峰值 ' + maxA.toFixed(1) + ' m/s²', w - 12, 12);
+  gctx.textAlign = 'left';
+}
+</script>
+<script>
+/* ================= 动态量（覆盖前文实现） ================= */
+var dyn = {};
+var lastFrameDt = 1/60;
+function updateDyn(dt){
+  lastFrameDt = Math.max(0.001, dt || 1/60);
+  world.bodies.forEach(function(b){
+    if (b.type === 'anchor'){ dyn[b.id] = { vx:0, vy:0, ax:0, ay:0 }; return; }
+    var v = velOf(b);
+    var vx = v.x / fixDt / PPM, vy = v.y / fixDt / PPM;
+    var prev = dyn[b.id];
+    var ax = 0, ay = 0;
+    if (prev){ ax = (vx - prev.vx) / lastFrameDt; ay = (vy - prev.vy) / lastFrameDt; }
+    dyn[b.id] = { vx: vx, vy: vy, ax: ax, ay: ay };
+  });
+}
+function accelOf(b){
+  var d = dyn[b.id];
+  return d ? { x: d.ax, y: d.ay } : { x: 0, y: 0 };
+}
+function speedOf(b){
+  var d = dyn[b.id];
+  if (!d) { var v = velOf(b); return Math.hypot(v.x, v.y) / fixDt / PPM; }
+  return Math.hypot(d.vx, d.vy);
+}
+
+function recordSample(dt){
+  updateDyn(dt);
+  var b = S.sel;
+  if (!b || b.type === 'anchor') return;
+  samples.push({ t: world.t, v: speedOf(b), a: Math.hypot(accelOf(b).x, accelOf(b).y) });
+  if (samples.length > 900) samples.shift();
+  if (S.trail){
+    var c = centerOf(b);
+    b.trail = b.trail || [];
+    b.trail.push({ x: c.x, y: c.y });
+    if (b.trail.length > 260) b.trail.shift();
+  }
+}
+
+/* ================= 交互 ================= */
+function toWorld(e){
+  var r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * LW, y: (e.clientY - r.top) / r.height * LH };
+}
+function hitBody(x, y){
+  for (var i = world.bodies.length - 1; i >= 0; i--){
+    var b = world.bodies[i];
+    if (b.type === 'box'){
+      var loc = toLocal(x, y, b);
+      if (Math.abs(loc.x) < b.w/2 + 4 && Math.abs(loc.y) < b.h/2 + 4) return b;
+    } else if (b.type === 'ball'){
+      if (Math.hypot(x - b.pts[0].x, y - b.pts[0].y) < b.r + 6) return b;
+    } else if (Math.hypot(x - b.pts[0].x, y - b.pts[0].y) < 18) return b;
+  }
+  return null;
+}
+function setTool(t){
+  S.tool = t;
+  document.querySelectorAll('.tool[data-t]').forEach(function(btn){
+    btn.classList.toggle('on', btn.dataset.t === t);
+  });
+  S.pending = null;
+}
+function clearSel(){ S.sel = null; samples = []; }
+function deleteSel(){
+  var b = S.sel;
+  if (!b) return;
+  world.bodies = world.bodies.filter(function(x){ return x !== b; });
+  world.cons = world.cons.filter(function(c){ return c.a.b !== b && c.d.b !== b; });
+  clearSel();
+}
+
+cv.addEventListener('pointerdown', function(e){
+  cv.setPointerCapture(e.pointerId);
+  var p = toWorld(e);
+  S.mouse = p;
+  if (S.tool === 'select'){
+    var b = hitBody(p.x, p.y);
+    S.sel = b;
+    samples = [];
+    if (b && b.type !== 'anchor'){
+      var c = centerOf(b);
+      S.drag = { body: b, ox: c.x - p.x, oy: c.y - p.y };
+    }
+  } else if (S.tool === 'anchor'){
+    addAnchor(p.x, p.y);
+  } else if (S.tool === 'spring' || S.tool === 'rope'){
+    var t2 = hitBody(p.x, p.y);
+    if (!t2) return;
+    if (!S.pending){ S.pending = t2; }
+    else if (S.pending !== t2){
+      addSpring(S.pending, t2, S.tool);
+      S.pending = null;
+    }
+  } else {
+    S.drawStart = p;
+  }
+});
+
+cv.addEventListener('pointermove', function(e){
+  var p = toWorld(e);
+  S.mouse = p;
+  if (S.drag){
+    var b = S.drag.body, c = centerOf(b);
+    var dx = p.x + S.drag.ox - c.x, dy = p.y + S.drag.oy - c.y;
+    b.pts.forEach(function(q){ q.x += dx; q.y += dy; q.px += dx; q.py += dy; });
+  }
+});
+
+cv.addEventListener('pointerup', function(e){
+  var p = toWorld(e);
+  if (S.drawStart){
+    var x0 = S.drawStart.x, y0 = S.drawStart.y;
+    var w = Math.abs(p.x - x0), h = Math.abs(p.y - y0);
+    if (S.tool === 'box' && w > 18 && h > 18){
+      addBox((x0 + p.x)/2, (y0 + p.y)/2, w, h, Math.max(0.3, w*h/9000));
+    } else if (S.tool === 'ball'){
+      var r = Math.max(10, Math.hypot(p.x - x0, p.y - y0));
+      addBall(x0, y0, r, Math.max(0.2, r*r/1400));
+    } else if (S.tool === 'box' || S.tool === 'ball'){
+      // 单击：给默认尺寸
+      if (S.tool === 'box') addBox(x0, y0, 70, 46, 2);
+      else addBall(x0, y0, 22, 1.5);
+    }
+    S.drawStart = null;
+  }
+  S.drag = null;
+  S.mouse = p;
+});
+
+window.addEventListener('keydown', function(e){
+  if (e.key === 'Delete' || e.key === 'Backspace'){ deleteSel(); e.preventDefault(); }
+  if (e.key === ' '){ S.playing = !S.playing; syncPlay(); e.preventDefault(); }
+});
+
+/* ================= 界面绑定 ================= */
+function syncPlay(){
+  document.getElementById('btnPlay').textContent = S.playing ? '暂停' : '继续';
+}
+document.getElementById('tools').addEventListener('click', function(e){
+  var t = e.target.closest('.tool[data-t]');
+  if (t) setTool(t.dataset.t);
+});
+document.getElementById('btnPlay').onclick = function(){ S.playing = !S.playing; syncPlay(); };
+document.getElementById('btnStep').onclick = function(){
+  for (var i = 0; i < 8; i++){ stepPhysics(fixDt); world.t += fixDt; }
+  updateDyn(fixDt);
+};
+document.getElementById('btnClear').onclick = function(){
+  world.bodies = []; world.cons = []; world.t = 0; clearSel(); dyn = {};
+};
+document.getElementById('btnSample').onclick = loadSample;
+document.getElementById('btnDel').onclick = deleteSel;
+document.getElementById('btnSave').onclick = function(){
+  localStorage.setItem('physbox', JSON.stringify(serialize()));
+  alert('场景已保存到本机');
+};
+document.getElementById('btnLoad').onclick = function(){
+  var s = localStorage.getItem('physbox');
+  if (!s) { alert('还没有保存过场景'); return; }
+  deserialize(JSON.parse(s));
+};
+
+document.getElementById('rG').oninput = function(){
+  S.g = parseFloat(this.value);
+  document.getElementById('oG').textContent = S.g.toFixed(1) + ' m/s²';
+  this.style.setProperty('--p', (S.g/20*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').onchange = function(){ S.showVel = this.checked; };
+document.getElementById('cbForce').onchange = function(){ S.showForce = this.checked; };
+document.getElementById('cbTrail').onchange = function(){
+  S.trail = this.checked;
+  world.bodies.forEach(function(b){ b.trail = []; });
+};
+
+/* ================= 场景存取与示例 ================= */
+function serialize(){
+  var idx = {};
+  world.bodies.forEach(function(b, i){ idx[b.id] = i; });
+  return {
+    g: S.g, damp: S.damp,
+    bodies: world.bodies.map(function(b){
+      return { type:b.type, r:b.r, w:b.w, h:b.h, m:b.m, ang:b.ang, color:b.color, rest:b.rest,
+               pts: b.pts.map(function(p){ return { x:p.x, y:p.y, im:p.im }; }) };
+    }),
+    cons: world.cons.map(function(c){
+      return { kind:c.kind, a:idx[c.a.b.id], ai:c.a.i, d:idx[c.d.b.id], di:c.d.i, len:c.len, rest:c.rest, k:c.k };
+    })
+  };
+}
+function deserialize(d){
+  world.bodies = []; world.cons = []; world.t = 0; clearSel(); dyn = {};
+  d.bodies.forEach(function(o){
+    if (o.type === 'box'){
+      var b = { id: world.nextId++, type:'box', w:o.w, h:o.h, m:o.m, ang:o.ang, color:o.color, rest:o.rest,
+                pts: o.pts.map(function(p){ return mkP(p.x, p.y, p.im); }) };
+      b.rigid = [[0,1],[1,2],[2,3],[3,0],[0,2],[1,3]].map(function(e){
+        return { a:{ b:b, i:e[0] }, c:{ b:b, i:e[1] }, len: dist(b.pts[e[0]], b.pts[e[1]]), k:1 };
+      });
+      world.bodies.push(b);
+    } else if (o.type === 'ball'){
+      var b2 = { id: world.nextId++, type:'ball', r:o.r, m:o.m, color:o.color, rest:o.rest,
+                 pts: [ mkP(o.pts[0].x, o.pts[0].y, o.pts[0].im) ] };
+      world.bodies.push(b2);
+    } else {
+      world.bodies.push({ id: world.nextId++, type:'anchor', r:7, m:0, color:o.color,
+                          pts: [ mkP(o.pts[0].x, o.pts[0].y, 0) ] });
+    }
+  });
+  d.cons.forEach(function(c){
+    world.cons.push({ kind:c.kind, a:{ b: world.bodies[c.a], i:c.ai }, d:{ b: world.bodies[c.d], i:c.di },
+                      len:c.len, rest:c.rest, k:c.k });
+  });
+  if (d.g !== undefined) S.g = d.g;
+}
+
+function loadSample(){
+  world.bodies = []; world.cons = []; world.t = 0; clearSel(); dyn = {};
+  var A = addAnchor(300, 120);
+  var B = addBall(300, 300, 24, 2);
+  addSpring(A, B, 'rope');
+  var A2 = addAnchor(620, 120);
+  var B2 = addBox(620, 300, 80, 56, 3);
+  addSpring(A2, B2, 'spring');
+  addBall(760, 200, 18, 1);
+  addBox(430, GROUND - 26, 90, 50, 2.5);
+  setTool('select');
+  S.sel = B;
+}
+
+/* ================= 启动 ================= */
+resize();
+window.addEventListener('resize', function(){ resize(); });
+loadSample();
+setInterval(function(){ updateInspector(); drawGraph(); }, 110);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+                                                                                                                                                                                                                                                                                                                                                               *100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+document.getElementById('rSpeed').oninput = function(){
+  S.speed = parseFloat(this.value);
+  document.getElementById('oSpeed').textContent = S.speed.toFixed(1) + '×';
+  this.style.setProperty('--p', ((S.speed-0.2)/1.8*100) + '%');
+};
+document.getElementById('cbVel').on*100) + '%');
+};
+document.getElementById('rDamp').oninput = function(){
+  S.damp = parseFloat(this.value);
+  document.getElementById('oDamp').textContent = S.damp.toFixed(3);
+  this.style.setProperty('--p', ((S.damp-0.9)/0.1*100) + '%');
+};
+docume
